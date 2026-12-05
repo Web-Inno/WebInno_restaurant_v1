@@ -7,9 +7,15 @@ use App\Http\Controllers\OrderItemController;
 use App\Http\Controllers\TableController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
+Route::get('/welcome', function () {
     return view('welcome');
 });
+
+Route::get('/', function () {
+    return view('pages.index');
+});
+
+// Route::get('/', [MenuController::class, 'index'])->name('menus.index');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
