@@ -1,4 +1,5 @@
 import './bootstrap';
+import './menu-app';
 
 import Alpine from 'alpinejs';
 
