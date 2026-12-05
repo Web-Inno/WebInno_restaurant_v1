@@ -7,6 +7,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderItemController;
 use App\Http\Controllers\TableController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\AdminMiddleware;
 
 Route::get('/welcome', function () {
     return view('welcome');
@@ -28,7 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('menus', MenuController::class)->except(['index', 'show']);
     Route::resource('orders', OrderController::class)->except(['create', 'store']);
 
-   
+
     Route::resource('order-items', OrderItemController::class)->parameters(['order-items' => 'orderItem']);
     Route::get('/tables/{table}/qr', [TableController::class, 'qr'])->name('tables.qr');
     Route::resource('tables', TableController::class);
@@ -36,5 +37,20 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::middleware(['auth', AdminMiddleware::class])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+
+        Route::get('/dashboard', function () {
+            return view('admin.dashboard');
+        })->name('dashboard');
+
+        Route::get('/orders', function () {
+            return view('admin.orders.index');
+        })->name('orders');
+
+    });
 
 require __DIR__.'/auth.php';
