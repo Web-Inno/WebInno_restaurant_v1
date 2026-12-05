@@ -10,9 +10,27 @@ class MenuController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Menu::latest()->paginate(15));
+        $validated = $request->validate([
+            'category' => ['sometimes', 'string', 'max:255'],
+        ]);
+        $category = $validated['category'] ?? 'all';
+
+        $menus = Menu::query()
+            ->when($category !== 'all', fn ($query) => $query->where('category', $category))
+            ->orderBy('name')
+            ->paginate(12)
+            ->withQueryString();
+
+        $categories = Menu::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+
+        return view('pages.index', compact('menus', 'categories', 'category'));
     }
 
     /**
@@ -35,7 +53,9 @@ class MenuController extends Controller
             'category' => ['nullable', 'string', 'max:255'],
             'is_available' => ['sometimes', 'boolean'],
         ]);
-        return response()->json(Menu::create($data), 201);
+        // create a new menu item and redirect to the menu index page with a success message
+        $menu = Menu::create($data);
+        return redirect()->route('menus.index')->with('success', 'Menu item created successfully.');
     }
 
     /**

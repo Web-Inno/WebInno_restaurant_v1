@@ -24,6 +24,22 @@ class GuestMenuTest extends TestCase
             ->assertSee('Tea');
     }
 
+    public function test_menu_listing_can_be_filtered_by_category_and_defaults_to_all(): void
+    {
+        Menu::create(['name' => 'Green Tea', 'price' => 2.50, 'category' => 'Drinks']);
+        Menu::create(['name' => 'Noodles', 'price' => 8.00, 'category' => 'Main']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Green Tea')
+            ->assertSee('Noodles');
+
+        $this->get('/?category=Drinks')
+            ->assertOk()
+            ->assertSee('Green Tea')
+            ->assertDontSee('Noodles');
+    }
+
     public function test_creating_a_table_saves_a_downloadable_png_qr_code(): void
     {
         Storage::fake('public');

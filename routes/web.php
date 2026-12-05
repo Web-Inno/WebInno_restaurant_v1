@@ -12,9 +12,7 @@ Route::get('/welcome', function () {
     return view('welcome');
 });
 
-Route::get('/', function () {
-    return view('pages.index');
-});
+Route::get('/', [MenuController::class, 'index'])->name('home');
 
 Route::get('/menu/{table:public_token}', [GuestMenuController::class, 'show'])->name('guest.menu');
 

@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Menu extends Model
 {
-    protected $fillable = ['name', 'description', 'price', 'category', 'is_available'];
+    use HasFactory;
+
+    protected $fillable = ['name', 'description', 'price', 'category', 'is_available', 'image_url'];
 
     protected function casts(): array
     {
