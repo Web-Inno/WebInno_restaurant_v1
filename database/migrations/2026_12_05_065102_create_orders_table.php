@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('table_id')->nullable()->constrained('tables')->nullOnDelete();
             $table->string('order_number')->unique();
-            $table->string('status')->default('pending');
+            $table->enum('status', ['pending', 'in_progress', 'completed', 'cancelled'])->default('pending');
             $table->decimal('subtotal', 10, 2)->default(0);
             $table->text('notes')->nullable();
             $table->timestamps();

@@ -14,6 +14,9 @@ return new class extends Migration
         Schema::create('tables', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
+            $table->string('public_token', 36)->unique();
+            $table->string('qr_code_path')->nullable();
+            $table->string('qr_code_url')->nullable();
             $table->unsignedSmallInteger('capacity')->default(2);
             $table->string('status')->default('available');
             $table->timestamps();

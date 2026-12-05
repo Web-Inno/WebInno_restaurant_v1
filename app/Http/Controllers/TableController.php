@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Table;
+use Endroid\QrCode\QrCode;
+use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class TableController extends Controller
 {
@@ -33,7 +36,19 @@ class TableController extends Controller
             'capacity' => ['required', 'integer', 'min:1'],
             'status' => ['sometimes', 'in:available,occupied,reserved'],
         ]);
-        return response()->json(\App\Models\Table::create($data), 201);
+        $table = \App\Models\Table::create($data);
+
+        $qrCode = new QrCode(data: $table->menu_url, size: 500, margin: 16);
+        $png = (new PngWriter())->write($qrCode)->getString();
+        $path = "qr-codes/table-{$table->public_token}.png";
+        Storage::disk('public')->put($path, $png);
+
+        $table->forceFill([
+            'qr_code_path' => $path,
+            'qr_code_url' => route('tables.qr', $table->public_token),
+        ])->save();
+
+        return response()->json($table->refresh(), 201);
     }
 
     /**
@@ -42,6 +57,17 @@ class TableController extends Controller
     public function show(Table $table)
     {
         return response()->json($table->load('orders'));
+    }
+
+    public function qr(Table $table)
+    {
+        abort_unless($table->qr_code_path && Storage::disk('public')->exists($table->qr_code_path), 404);
+
+        return Storage::disk('public')->download(
+            $table->qr_code_path,
+            "table-{$table->name}-qr.png",
+            ['Content-Type' => 'image/png'],
+        );
     }
 
     /**
@@ -71,6 +97,10 @@ class TableController extends Controller
      */
     public function destroy(Table $table)
     {
+        if ($table->qr_code_path) {
+            Storage::disk('public')->delete($table->qr_code_path);
+        }
+
         $table->delete();
         return response()->noContent();
     }

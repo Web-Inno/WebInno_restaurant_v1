@@ -18,6 +18,7 @@ return new class extends Migration
             $table->decimal('price', 10, 2);
             $table->string('category')->nullable();
             $table->boolean('is_available')->default(true);
+            $table->string('image_url')->nullable();
             $table->timestamps();
         });
     }
