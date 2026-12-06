@@ -1,3 +1,16 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+    .admin-home-bg {
+        background-color: #ffffff;
+        background-image:
+            radial-gradient(60rem 60rem at 8% -10%, rgba(139, 92, 246, 0.10), transparent 60%),
+            radial-gradient(50rem 50rem at 100% 0%, rgba(59, 130, 246, 0.08), transparent 55%),
+            radial-gradient(55rem 55rem at 95% 100%, rgba(249, 115, 22, 0.10), transparent 55%),
+            radial-gradient(50rem 50rem at 0% 100%, rgba(16, 185, 129, 0.09), transparent 55%);
+    }
+}

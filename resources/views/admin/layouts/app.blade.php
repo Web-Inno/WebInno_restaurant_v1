@@ -12,24 +12,36 @@
 
 <body class="w-full min-h-screen bg-white text-slate-800">
 
+    @if (request()->routeIs('admin.home'))
+        {{-- Decorative background only on the admin home screen --}}
+        <div aria-hidden="true" class="admin-home-bg pointer-events-none fixed inset-0 z-0"></div>
+        <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[160px] overflow-hidden">
+            <svg class="absolute inset-x-0 bottom-0 h-full w-full" viewBox="0 0 1440 160" preserveAspectRatio="none" fill="none">
+                <path fill="rgba(139, 92, 246, 0.10)" d="M0 96c160-48 320-48 480 0s320 48 480 0 320-48 480 0v64H0Z" />
+                <path fill="rgba(59, 130, 246, 0.08)" d="M0 116c120-32 240-32 360 0s240 32 360 0 240-32 360 0 240 32 360 0v44H0Z" />
+                <path fill="rgba(249, 115, 22, 0.07)" d="M0 132c180-28 360-28 540 0s360 28 540 0 240-20 360 0v28H0Z" />
+            </svg>
+        </div>
+    @endif
 
     <!-- Main application container -->
-    <div class="relative flex w-full min-h-screen">
-        <div class="flex flex-col w-full min-h-screen overflow-hidden bg-white lg:flex-row">
-            <!-- Mobile sidebar overlay -->
-            <button id="sidebar-overlay" type="button"
-                class="fixed inset-0 z-40 hidden cursor-default bg-black/40 backdrop-blur-[1px] lg:hidden"
-                aria-label="Close navigation menu" tabindex="-1">
-            </button>
+    <div class="relative z-10 flex w-full min-h-screen">
+        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : 'bg-white' }}">
+            @unless (request()->routeIs('admin.home'))
+                <!-- Mobile sidebar overlay -->
+                <button id="sidebar-overlay" type="button"
+                    class="fixed inset-0 z-40 hidden cursor-default bg-black/40 backdrop-blur-[1px] lg:hidden"
+                    aria-label="Close navigation menu" tabindex="-1">
+                </button>
 
-            <!-- Sidebar -->
-            <aside id="admin-sidebar"
-                class="fixed inset-y-0 left-0 z-50 flex h-screen w-[250px] -translate-x-full flex-col bg-[#0645f5] text-white shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:h-auto lg:min-h-screen lg:w-[192px] lg:shrink-0 lg:translate-x-0 lg:shadow-none"
+                <!-- Sidebar -->
+                <aside id="admin-sidebar"
+                class="fixed inset-y-0 left-0 z-50 flex h-screen w-[250px] -translate-x-full flex-col overflow-hidden bg-[#0645f5] text-white shadow-2xl transition-transform duration-300 ease-in-out lg:w-[192px] lg:translate-x-0 lg:shadow-none"
                 aria-label="Admin navigation">
 
                 <!-- Sidebar logo and mobile close button -->
                 <div class="flex items-center justify-between px-8 pb-8 pt-9">
-                    <span class="text-[21px] font-semibold tracking-tight">eProduct</span>
+                    <span class="text-[21px] font-semibold tracking-tight">RestoMenu</span>
 
                     <button id="sidebar-close" type="button"
                         class="p-2 text-white transition rounded-lg hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
@@ -43,24 +55,26 @@
                 </div>
 
                 <!-- Sidebar navigation -->
-                <nav class="flex flex-col flex-1 gap-2 px-3 pb-5 overflow-y-auto lg:gap-3 lg:px-4">
+                <nav class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-5 lg:gap-3 lg:px-4">
 
                     <!-- Dashboard -->
                     <a href="{{ route('admin.dashboard') }}"
                         class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.dashboard') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.5" aria-hidden="true">
-                            <rect x="3" y="3" width="7" height="7" rx="1" />
-                            <rect x="14" y="3" width="7" height="7" rx="1" />
-                            <rect x="3" y="14" width="7" height="7" rx="1" />
-                            <rect x="14" y="14" width="7" height="7" rx="1" />
+                            stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 19V5m0 14h16" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m7 15 4-4 3 2 5-6" />
+                            <circle cx="7" cy="15" r=".8" fill="currentColor" stroke="none" />
+                            <circle cx="11" cy="11" r=".8" fill="currentColor" stroke="none" />
+                            <circle cx="14" cy="13" r=".8" fill="currentColor" stroke="none" />
+                            <circle cx="19" cy="7" r=".8" fill="currentColor" stroke="none" />
                         </svg>
                         <span class="whitespace-nowrap text-[15px]">Dashboard</span>
                     </a>
 
                     <!-- Orders -->
                     <a href="{{ route('admin.orders') }}"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.orders') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
+                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.orders*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                             stroke-width="1.6" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round"
@@ -71,129 +85,77 @@
                         <span class="whitespace-nowrap text-[15px]">Order</span>
                     </a>
 
-                    <!-- Statistic -->
-                    <a href="#"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 text-white transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70">
+                    <a href="{{ route('admin.menus') }}"
+                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.menus*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.5" aria-hidden="true">
+                            stroke-width="1.7" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M12 3v9h9M20.5 14a9 9 0 11-9.5-11" />
+                                d="M4 12a8 8 0 1016 0H4z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M4 12a8 8 0 0116 0M12 4v8m-5-6 2 6m8-6-2 6" />
                         </svg>
-                        <span class="whitespace-nowrap text-[15px]">Statistic</span>
+                        <span class="whitespace-nowrap text-[15px]">Menu</span>
                     </a>
 
-                    <!-- Products -->
-                    <a href="#"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 text-white transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70">
+                    <a href="{{ route('admin.tables') }}"
+                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.tables*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.5" aria-hidden="true">
-                            <path stroke-linejoin="round" d="M12 2 3 7l9 5 9-5-9-5z" />
-                            <path stroke-linejoin="round" d="M3 7v10l9 5 9-5V7M12 12v10" />
+                            stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />
                         </svg>
-                        <span class="whitespace-nowrap text-[15px]">Product</span>
-                    </a>
-
-                    <!-- Stock -->
-                    <a href="#"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 text-white transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.8" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 19l4-4 2 2 7-8" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 9h3v3" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Stock</span>
-                    </a>
-
-                    <!-- Offers -->
-                    <a href="#"
-                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 text-white transition hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70">
-                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            stroke-width="1.8" aria-hidden="true">
-                            <path stroke-linejoin="round" d="M20 13L11 22l-9-9V4h9l9 9z" />
-                            <circle cx="7" cy="7" r="1.5" />
-                        </svg>
-                        <span class="whitespace-nowrap text-[15px]">Offer</span>
+                        <span class="whitespace-nowrap text-[15px]">Table</span>
                     </a>
                 </nav>
 
-                <!-- Social links -->
-                <div class="mt-auto flex gap-3 px-7 py-8 text-[9px] text-blue-100">
-                    <a href="#" class="underline">Facebook</a>
-                    <a href="#" class="underline">Twitter</a>
-                    <a href="#" class="underline">Google</a>
-                </div>
-            </aside>
+                <a href="{{ route('admin.home') }}"
+                    class="mx-3 mb-5 mt-auto flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        stroke-width="1.7" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
+                    </svg>
+                    <span class="whitespace-nowrap text-[15px]">Home</span>
+                </a>
+                </aside>
+            @endunless
 
             <!-- Main content -->
-            <main class="flex flex-col flex-1 min-w-0">
+            <main class="flex min-w-0 flex-1 flex-col {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[192px]' }}">
 
                 <!-- Top navbar -->
                 <header
-                    class="flex items-center justify-between gap-3 px-4 py-5 border-b border-slate-100 sm:px-8 lg:border-none lg:px-8 lg:pt-8">
+                    class="relative flex items-center justify-between gap-3 px-4 py-5 border-b border-slate-100 sm:px-8 lg:border-none lg:px-8 lg:pt-8">
 
                     <!-- Hamburger and page heading -->
-                    <div class="flex items-center min-w-0 gap-3">
-                        <button id="sidebar-toggle" type="button"
-                            class="flex items-center justify-center text-gray-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:hidden"
-                            aria-label="Open sidebar" aria-expanded="false" aria-controls="admin-sidebar">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 6h16M4 12h16M4 18h16" />
-                            </svg>
-                        </button>
+                    <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
+                        @unless (request()->routeIs('admin.home'))
+                            <button id="sidebar-toggle" type="button"
+                                class="flex items-center justify-center text-gray-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:hidden"
+                                aria-label="Open sidebar" aria-expanded="false" aria-controls="admin-sidebar">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 6h16M4 12h16M4 18h16" />
+                                </svg>
+                            </button>
+                        @endunless
 
                         <div class="min-w-0">
-                            <h1 class="text-xl font-bold truncate text-slate-800 sm:text-2xl">
+                            <h1 class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-slate-800 sm:text-3xl' : 'text-xl font-bold truncate text-slate-800 sm:text-2xl' }}">
                                 @yield('page-title', 'Dashboard')
                             </h1>
-                            <p class="mt-1 text-xs truncate text-slate-500 sm:text-sm">
-                                @yield('page-subtitle', 'Welcome back')
-                            </p>
+                            @php($pageSubtitle = trim($__env->yieldContent('page-subtitle', request()->routeIs('admin.home') ? '' : 'Welcome back')))
+                            @if ($pageSubtitle !== '')
+                                <p class="mt-1 truncate text-xs text-slate-500 sm:text-sm">
+                                    {{ $pageSubtitle }}
+                                </p>
+                            @endif
                         </div>
                     </div>
 
                     <!-- Navbar actions -->
-                    <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
-
-                        <!-- Notifications -->
-                        <button type="button"
-                            class="relative flex items-center justify-center transition h-9 w-9 rounded-xl bg-slate-50 text-slate-700 hover:bg-slate-100"
-                            aria-label="Notifications">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                                <path stroke-linecap="round" stroke-width="1.8" d="M10 21h4" />
-                            </svg>
-                            <span class="absolute w-2 h-2 bg-red-500 rounded-full right-2 top-2"></span>
-                        </button>
-
-                        <!-- Search (visual only for now) -->
-                        <button type="button"
-                            class="items-center justify-center hidden transition h-9 w-9 rounded-xl bg-slate-50 text-slate-700 hover:bg-slate-100 sm:flex"
-                            aria-label="Search">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <circle cx="11" cy="11" r="7" stroke-width="1.8" />
-                                <path stroke-linecap="round" stroke-width="1.8" d="m20 20-4-4" />
-                            </svg>
-                        </button>
-
-                        <!-- User profile -->
-                        <div class="flex items-center gap-2 pl-1">
-                            <div class="flex items-center justify-center text-sm font-bold text-blue-700 bg-blue-100 rounded-full h-9 w-9"
-                                aria-label="User profile">
-                                {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                            </div>
-                            <svg class="hidden w-4 h-4 text-slate-500 sm:block" fill="none" stroke="currentColor"
-                                viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m6 9 6 6 6-6" />
-                            </svg>
-                        </div>
-
-                        <!-- Logout -->
+                    <div class="ml-auto flex shrink-0 items-center">
                         <form method="POST" action="{{ route('logout') }}" class="ml-1">
                             @csrf
                             <button type="submit"
