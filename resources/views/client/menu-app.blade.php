@@ -63,7 +63,7 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -94,7 +94,7 @@
                         </svg>
                     </button>
 
-                    <a href="{{ url('/') }}" class="flex items-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-orange-500 rounded-lg">
+                    <a href="{{ url('/') }}" class="flex items-center gap-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
@@ -106,42 +106,40 @@
             </div>
         </header>
 
-        <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-            {{-- Intro & Category Filters --}}
-            <section class="mb-6 space-y-4">
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        @if ($table)
-                            <span class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-orange-700">
-                                <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
-                                Table {{ $table->name }}
-                            </span>
-                        @endif
-                        <h1 class="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
-                            Our Menu
-                        </h1>
-                        <p class="mt-1 text-sm text-stone-600">
-                            Browse dishes, inspect details, and build your order.
-                        </p>
-                    </div>
-                </div>
+        {{-- Optional Hero Section (provided by index.blade.php) --}}
+        @isset($hero)
+            {{ $hero }}
+        @endisset
 
-                @include('client.partials.category-buttons', [
+        <main id="menu-listing" class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            {{-- Intro --}}
+            <section class="mb-6">
+                @if ($table)
+                    <span class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-orange-700">
+                        <span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>
+                        Table {{ $table->name }}
+                    </span>
+                @endif
+                <h2 class="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
+                    Our Menu
+                </h2>
+                <p class="mt-1 text-sm text-stone-600">
+                    Browse dishes, inspect details, and build your order.
+                </p>
+            </section>
+
+            {{-- Category Sidebar + Menu Grid + Desktop Cart Sidebar --}}
+            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                @include('client.partials.category-sidebar', [
                     'categories' => $resolvedCategories,
                     'activeCategory' => $activeCategory,
                 ])
-            </section>
 
-            {{-- Main Content + Desktop Cart Sidebar --}}
-            <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                <section id="menu-grid-column" class="lg:col-span-12" aria-label="Menu items">
+                <section id="menu-grid-column" class="lg:col-span-9" aria-label="Menu items">
                     @if ($menuItems->isNotEmpty())
                         <div id="menu-cards-grid" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                             @foreach ($menuItems as $menu)
-                                @include('client.partials.menu-card', [
-                                    'menu' => $menu,
-                                    'placeholderImage' => $placeholderImage,
-                                ])
+                                <x-cards.menu-card :menu="$menu" :placeholder-image="$placeholderImage" />
                             @endforeach
                         </div>
 
@@ -175,7 +173,7 @@
 
                 <aside
                     id="desktop-cart-sidebar"
-                    class="hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:col-span-4 lg:sticky lg:top-20"
+                    class="hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:col-span-3 lg:sticky lg:top-20"
                     aria-label="Desktop order cart"
                     aria-hidden="true"
                 >
@@ -229,12 +227,6 @@
                 ])
             </div>
         </div>
-
-        {{-- Mobile Category Sidebar --}}
-        @include('client.partials.category-sidebar', [
-            'categories' => $resolvedCategories,
-            'activeCategory' => $activeCategory,
-        ])
 
         {{-- Menu Detail Modal --}}
         @include('client.partials.menu-detail-modal')
