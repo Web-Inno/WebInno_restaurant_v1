@@ -76,7 +76,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-stone-50 font-sans text-stone-900 antialiased">
-    <div id="menu-app" data-table-name="{{ $table?->name ?? '' }}" data-placeholder-image="{{ $placeholderImage }}">
+    <div id="menu-app" data-table-name="{{ $table?->name ?? '' }}" data-table-token="{{ $table?->public_token ?? '' }}" data-placeholder-image="{{ $placeholderImage }}">
         {{-- Minimal sticky header --}}
         <header class="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
             <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
