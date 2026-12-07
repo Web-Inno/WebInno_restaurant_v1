@@ -5,25 +5,33 @@ namespace App\Http\Controllers;
 use App\Models\Table;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class TableController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): View
     {
-        return response()->json(\App\Models\Table::withCount('orders')->latest()->paginate(15));
+        $resource = 'tables';
+        $title = 'Table';
+        $columns = ['name' => 'Name', 'capacity' => 'Capacity', 'status' => 'Status', 'qr_code_path' => 'QR code'];
+        $fields = $this->formFields();
+        $records = Table::withCount('orders')->latest()->paginate(15);
+
+        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records'));
     }
 
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(): View
     {
-        return response()->json(['message' => 'Use POST /tables to create a table.']);
+        return $this->resourceForm(null);
     }
 
     /**
@@ -36,10 +44,10 @@ class TableController extends Controller
             'capacity' => ['required', 'integer', 'min:1'],
             'status' => ['sometimes', 'in:available,occupied,reserved'],
         ]);
-        $table = \App\Models\Table::create($data);
+        $table = Table::create($data);
 
         $qrCode = new QrCode(data: $table->menu_url, size: 500, margin: 16);
-        $png = (new PngWriter())->write($qrCode)->getString();
+        $png = (new PngWriter)->write($qrCode)->getString();
         $path = "qr-codes/table-{$table->public_token}.png";
         Storage::disk('public')->put($path, $png);
 
@@ -47,6 +55,10 @@ class TableController extends Controller
             'qr_code_path' => $path,
             'qr_code_url' => route('tables.qr', $table->public_token),
         ])->save();
+
+        if ($request->routeIs('admin.tables.store')) {
+            return redirect()->route('admin.tables')->with('success', 'Table created successfully.');
+        }
 
         return response()->json($table->refresh(), 201);
     }
@@ -73,35 +85,57 @@ class TableController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Table $table)
+    public function edit(int $id): View
     {
-        return response()->json($table);
+        return $this->resourceForm(Table::findOrFail($id));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Table $table)
+    public function update(Request $request, int $id): RedirectResponse
     {
+        $table = Table::findOrFail($id);
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255', 'unique:tables,name,'.$table->id],
             'capacity' => ['sometimes', 'required', 'integer', 'min:1'],
             'status' => ['sometimes', 'in:available,occupied,reserved'],
         ]);
         $table->update($data);
-        return response()->json($table);
+
+        return redirect()->route('admin.tables')->with('success', 'Table updated successfully.');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Table $table)
+    public function destroy(int $id): RedirectResponse
     {
+        $table = Table::findOrFail($id);
         if ($table->qr_code_path) {
             Storage::disk('public')->delete($table->qr_code_path);
         }
 
         $table->delete();
-        return response()->noContent();
+
+        return redirect()->route('admin.tables')->with('success', 'Table deleted successfully.');
+    }
+
+    private function resourceForm(?Table $record): View
+    {
+        $resource = 'tables';
+        $title = 'Table';
+        $fields = $this->formFields();
+
+        return view('admin.crud.form', compact('resource', 'title', 'fields', 'record'));
+    }
+
+    private function formFields(): array
+    {
+        return [
+            'name' => ['label' => 'Name', 'type' => 'text', 'required' => true],
+            'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1'],
+            'status' => ['label' => 'Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved']],
+        ];
     }
 }

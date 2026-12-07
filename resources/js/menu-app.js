@@ -73,6 +73,7 @@ function initMenuApp() {
 
     const menuMap = new Map(menus.map((item) => [Number(item.id), item]));
     const tableName = (root.dataset.tableName || '').trim();
+    const tableToken = (root.dataset.tableToken || '').trim();
     const placeholderImage = root.dataset.placeholderImage || '';
 
     let cart = loadCartFromStorage();
@@ -103,7 +104,7 @@ function initMenuApp() {
     const modalAddBtn = document.getElementById('modal-add-to-cart');
     const modalRelatedList = document.getElementById('modal-related-list');
 
-    // Toast notification for frontend-only order confirmation
+    // Toast notification for order submission status
     let toastTimer = null;
     const toastEl = document.createElement('div');
     toastEl.setAttribute('role', 'status');
@@ -453,15 +454,38 @@ function initMenuApp() {
         renderCart();
     }
 
-    function submitOrderFrontendOnly() {
+    async function submitOrderFrontendOnly() {
         if (cart.length === 0) return;
-        const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
-        const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-        const tablePrefix = tableName ? ` for Table ${tableName}` : '';
+        if (!tableToken) {
+            showToast('Open the menu using a table QR code to place an order.');
+            return;
+        }
 
-        cart = [];
-        renderCart();
-        showToast(`Order confirmed${tablePrefix} (${totalQty} items · ${formatPrice(totalPrice)}).`);
+        try {
+            const response = await fetch('/orders', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                },
+                body: JSON.stringify({
+                    table_token: tableToken,
+                    items: cart.map((item) => ({ menu_id: item.id, quantity: item.quantity })),
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.message || 'Could not place the order. Please try again.');
+            }
+
+            const tablePrefix = tableName ? ` for Table ${tableName}` : '';
+            cart = [];
+            renderCart();
+            showToast(`Order ${result.order_number} placed${tablePrefix}.`);
+        } catch (error) {
+            showToast(error.message || 'Could not place the order. Please try again.');
+        }
     }
 
     // Event Delegation
