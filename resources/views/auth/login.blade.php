@@ -1,47 +1,286 @@
-<x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+<!DOCTYPE html>
+<html lang="en">
 
-    <form method="POST" action="{{ route('login') }}">
-        @csrf
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
+    <title>Login | RestoMenu</title>
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
 
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
+<body class="min-h-screen bg-white text-slate-900 rm-page-enter">
 
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
-        </div>
+    <main class="grid w-full min-h-screen lg:h-screen lg:min-h-0 lg:grid-cols-2 lg:overflow-hidden">
 
-        <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
-            </label>
-        </div>
+        <!-- LEFT: LOGIN FORM -->
+        <section
+            class="relative flex flex-col min-h-screen px-6 py-6 bg-white sm:px-12 lg:h-screen lg:min-h-0 lg:overflow-y-auto lg:px-14 xl:px-20">
 
-        <div class="flex items-center justify-end mt-4">
-            @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
+            <!-- HEADER -->
+            <header class="flex items-center justify-between">
+
+                <a href="/" class="flex items-center gap-2.5">
+
+                    <div class="flex items-center justify-center bg-blue-500 rounded-full h-9 w-9">
+
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M4 3v7a3 3 0 003 3h2a3 3 0 003-3V3M8 3v18M16 3v18M16 3c4 3 4 6 4 9h-4" />
+                        </svg>
+
+                    </div>
+
+                    <span class="text-lg font-bold tracking-tight">
+                        RestoMenu<span class="text-blue-500">.</span>
+                    </span>
+
                 </a>
-            @endif
 
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
-        </div>
-    </form>
-</x-guest-layout>
+                <nav class="flex items-center gap-6 text-sm">
+
+                    <a href="/" class="transition text-slate-400 hover:text-blue-500">
+                        Home
+                    </a>
+
+                    @if (Route::has('register'))
+                        <a href="{{ route('register') }}" data-page-transition
+                            class="font-medium transition text-slate-600 hover:text-blue-500">
+                            Join
+                        </a>
+                    @endif
+
+                </nav>
+            </header>
+
+
+            <!-- FORM CONTENT -->
+            <div class="flex flex-col justify-center flex-1 w-full max-w-md py-10 mx-auto lg:py-6">
+
+                <div class="mb-8">
+
+                    <p class="mb-3 text-xs font-semibold tracking-widest uppercase text-slate-400">
+                        Welcome Back
+                    </p>
+
+                    <h1 class="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+                        Sign in to your account<span class="text-blue-500">.</span>
+                    </h1>
+
+                    <p class="mt-4 text-sm text-slate-400">
+                        Welcome back! Please enter your details.
+                    </p>
+
+                </div>
+
+
+                <!-- SESSION STATUS -->
+                @if (session('status'))
+                    <div class="px-4 py-3 mb-5 text-sm text-green-700 border border-green-200 rounded-xl bg-green-50"
+                        role="status">
+                        {{ session('status') }}
+                    </div>
+                @endif
+
+
+                <!-- LOGIN FORM -->
+                <form method="POST" action="{{ route('login') }}">
+
+                    @csrf
+
+                    <!-- EMAIL -->
+                    <div class="mb-5">
+
+                        <label for="email" class="block mb-2 text-xs font-semibold text-slate-600">
+                            Email Address
+                        </label>
+
+                        <input id="email" type="email" name="email" value="{{ old('email') }}" required
+                            autofocus autocomplete="username" placeholder="Enter your email address"
+                            class="w-full rounded-xl border border-transparent
+                               bg-[#f3f6fa] px-4 py-3.5 text-sm text-slate-800
+                               outline-none transition placeholder:text-slate-400
+                               focus:border-blue-400 focus:bg-white
+                               focus:ring-4 focus:ring-blue-100
+                               @error('email') border-red-400 @enderror">
+
+                        @error('email')
+                            <p class="mt-2 text-xs text-red-500">{{ $message }}</p>
+                        @enderror
+
+                    </div>
+
+
+                    <!-- PASSWORD -->
+                    <div class="mb-5">
+
+                        <div class="flex items-center justify-between mb-2">
+
+                            <label for="password" class="text-xs font-semibold text-slate-600">
+                                Password
+                            </label>
+
+                            @if (Route::has('password.request'))
+                                <a href="{{ route('password.request') }}"
+                                    class="text-xs font-medium text-blue-500 hover:text-blue-700">
+                                    Forgot password?
+                                </a>
+                            @endif
+
+                        </div>
+
+                        <div class="relative">
+
+                            <input id="password" type="password" name="password" required
+                                autocomplete="current-password" placeholder="Enter your password"
+                                class="w-full rounded-xl border border-transparent
+                                   bg-[#f3f6fa] px-4 py-3.5 pr-12 text-sm
+                                   text-slate-800 outline-none transition
+                                   placeholder:text-slate-400
+                                   focus:border-blue-400 focus:bg-white
+                                   focus:ring-4 focus:ring-blue-100
+                                   @error('password') border-red-400 @enderror">
+
+                            <button type="button" data-password-toggle="password" aria-label="Show password"
+                                aria-pressed="false"
+                                class="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 hover:text-blue-500">
+
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    stroke-width="1.7">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+
+                            </button>
+
+                        </div>
+
+                        @error('password')
+                            <p class="mt-2 text-xs text-red-500">{{ $message }}</p>
+                        @enderror
+
+                    </div>
+
+
+                    <!-- REMEMBER ME -->
+                    <div class="flex items-center mb-8">
+
+                        <label for="remember_me" class="flex items-center gap-2 cursor-pointer">
+
+                            <input id="remember_me" type="checkbox" name="remember" @checked(old('remember'))
+                                class="w-4 h-4 text-blue-500 rounded border-slate-300 focus:ring-blue-400">
+
+                            <span class="text-xs text-slate-500">
+                                Remember me
+                            </span>
+
+                        </label>
+
+                    </div>
+
+
+                    <!-- LOGIN BUTTON -->
+                    <button type="submit"
+                        class="group flex w-full items-center justify-center gap-2
+                           rounded-xl bg-[#258ee9] px-5 py-3.5
+                           text-sm font-semibold text-white
+                           shadow-sm shadow-blue-200 transition duration-200
+                           hover:bg-blue-600 active:scale-[0.99]">
+
+                        Log In
+
+                        <svg class="w-4 h-4 transition group-hover:translate-x-1" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
+                        </svg>
+
+                    </button>
+
+                </form>
+
+
+                <!-- REGISTER LINK -->
+                @if (Route::has('register'))
+                    <p class="text-xs text-center mt-7 text-slate-400">
+
+                        Don't have an account?
+
+                        <a href="{{ route('register') }}" data-page-transition
+                            class="font-semibold text-blue-500 hover:text-blue-700">
+                            Create account
+                        </a>
+
+                    </p>
+                @endif
+
+            </div>
+
+
+            <!-- FOOTER -->
+            <footer class="pt-4 mt-auto">
+
+                <p class="text-center text-[11px] text-slate-400 lg:text-left">
+                    © {{ date('Y') }} RestoMenu. All rights reserved.
+                </p>
+
+            </footer>
+
+        </section>
+
+
+
+        <!-- RIGHT: IMAGE SPACE -->
+        <section class="relative hidden overflow-hidden bg-[#edf4f5] lg:block">
+
+            <!-- Restaurant Image -->
+            <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=85"
+                alt="Restaurant Interior" class="absolute inset-0 z-0 object-cover w-full h-full">
+
+            <x-auth-visual />
+
+        </section>
+
+
+    </main>
+
+
+    <!-- PAGE TRANSITION -->
+    <x-auth-transition />
+
+
+    <!-- PASSWORD VISIBILITY -->
+    <script>
+        document.querySelectorAll('[data-password-toggle]').forEach(function(button) {
+
+            button.addEventListener('click', function() {
+
+                const inputId = this.dataset.passwordToggle;
+                const passwordInput = document.getElementById(inputId);
+
+                if (!passwordInput) return;
+
+                const isHidden = passwordInput.type === 'password';
+
+                passwordInput.type = isHidden ? 'text' : 'password';
+
+                this.setAttribute(
+                    'aria-label',
+                    isHidden ? 'Hide password' : 'Show password'
+                );
+
+                this.setAttribute(
+                    'aria-pressed',
+                    isHidden ? 'true' : 'false'
+                );
+
+            });
+
+        });
+    </script>
+
+</body>
+
+</html>
