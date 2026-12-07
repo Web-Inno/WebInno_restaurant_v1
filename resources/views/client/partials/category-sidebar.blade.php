@@ -3,6 +3,55 @@
     'activeCategory' => 'all',
 ])
 
+{{-- Desktop Category Sidebar --}}
+<aside
+    id="desktop-category-sidebar"
+    class="hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-sm lg:sticky lg:top-20 lg:col-span-3 lg:block"
+    aria-label="Menu categories"
+>
+    <div class="mb-3 flex items-center justify-between border-b border-stone-100 pb-3">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-stone-800">
+            Categories
+        </h2>
+        <span class="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
+            {{ count($categories) + 1 }}
+        </span>
+    </div>
+
+    <nav aria-label="Desktop menu categories">
+        <ul class="space-y-1">
+            <li>
+                <button
+                    type="button"
+                    data-category-filter="all"
+                    aria-current="{{ strtolower($activeCategory) === 'all' ? 'true' : 'false' }}"
+                    class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ strtolower($activeCategory) === 'all' ? 'bg-orange-500 text-white shadow-sm' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                >
+                    <span>All</span>
+                </button>
+            </li>
+
+            @foreach ($categories as $cat)
+                @php
+                    $catKey = strtolower(trim((string) $cat));
+                    $isActive = strtolower(trim((string) $activeCategory)) === $catKey;
+                @endphp
+                <li>
+                    <button
+                        type="button"
+                        data-category-filter="{{ $catKey }}"
+                        aria-current="{{ $isActive ? 'true' : 'false' }}"
+                        class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ $isActive ? 'bg-orange-500 text-white shadow-sm' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                    >
+                        <span>{{ $cat }}</span>
+                    </button>
+                </li>
+            @endforeach
+        </ul>
+    </nav>
+</aside>
+
+{{-- Mobile Category Slide-Over Sidebar --}}
 <div
     id="mobile-category-sidebar"
     class="fixed inset-0 z-50 hidden lg:hidden"

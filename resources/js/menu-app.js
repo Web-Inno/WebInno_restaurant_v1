@@ -81,6 +81,7 @@ function initMenuApp() {
 
     // Elements
     const menuGridColumn = document.getElementById('menu-grid-column');
+    const menuCardsGrid = document.getElementById('menu-cards-grid');
     const menuCards = Array.from(root.querySelectorAll('[data-menu-card]'));
     const filterEmptyEl = document.getElementById('menu-filter-empty');
     const categoryButtons = Array.from(root.querySelectorAll('[data-category-filter]'));
@@ -147,11 +148,11 @@ function initMenuApp() {
         categoryButtons.forEach((btn) => {
             const btnKey = (btn.dataset.categoryFilter || '').toLowerCase().trim();
             const isSelected = btnKey === activeCategory;
-            if (btn.getAttribute('role') === 'tab') {
-                btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            if (btn.closest('#desktop-category-sidebar')) {
+                btn.setAttribute('aria-current', isSelected ? 'true' : 'false');
                 btn.className = isSelected
-                    ? 'rounded-full px-4 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 bg-orange-500 text-white shadow-sm'
-                    : 'rounded-full px-4 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1 border border-stone-200 bg-white text-stone-700 hover:border-orange-300 hover:text-orange-600';
+                    ? 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 bg-orange-500 text-white shadow-sm'
+                    : 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 text-stone-700 hover:bg-orange-50 hover:text-orange-700';
             } else if (btn.closest('#mobile-category-sidebar')) {
                 btn.className = isSelected
                     ? 'flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 bg-orange-500 text-white'
@@ -314,14 +315,22 @@ function initMenuApp() {
                 desktopCartSidebar.classList.remove('hidden');
                 desktopCartSidebar.classList.add('lg:block');
                 desktopCartSidebar.setAttribute('aria-hidden', 'false');
-                menuGridColumn.classList.remove('lg:col-span-12');
-                menuGridColumn.classList.add('lg:col-span-8');
+                menuGridColumn.classList.remove('lg:col-span-9', 'lg:col-span-12');
+                menuGridColumn.classList.add('lg:col-span-6');
+                if (menuCardsGrid) {
+                    menuCardsGrid.classList.remove('xl:grid-cols-3');
+                    menuCardsGrid.classList.add('xl:grid-cols-2');
+                }
             } else {
                 desktopCartSidebar.classList.add('hidden');
                 desktopCartSidebar.classList.remove('lg:block');
                 desktopCartSidebar.setAttribute('aria-hidden', 'true');
-                menuGridColumn.classList.remove('lg:col-span-8');
-                menuGridColumn.classList.add('lg:col-span-12');
+                menuGridColumn.classList.remove('lg:col-span-6', 'lg:col-span-12');
+                menuGridColumn.classList.add('lg:col-span-9');
+                if (menuCardsGrid) {
+                    menuCardsGrid.classList.remove('xl:grid-cols-2');
+                    menuCardsGrid.classList.add('xl:grid-cols-3');
+                }
             }
         }
 
