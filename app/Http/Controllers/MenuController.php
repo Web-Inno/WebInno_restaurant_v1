@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Menu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MenuController extends Controller
@@ -36,23 +38,32 @@ class MenuController extends Controller
 
         $validated = $request->validate([
             'category' => ['sometimes', 'string', 'max:255'],
+            'sort' => ['sometimes', 'in:newest,oldest,price_asc,price_desc,name_asc'],
         ]);
         $category = $validated['category'] ?? 'all';
+        $sort = $validated['sort'] ?? 'newest';
 
         $menus = Menu::query()
             ->when($category !== 'all', fn ($query) => $query->where('category', $category))
-            ->orderBy('name')
+            ->when($sort === 'newest', fn ($query) => $query->orderByDesc('created_at')->orderByDesc('id'))
+            ->when($sort === 'oldest', fn ($query) => $query->orderBy('created_at')->orderBy('id'))
+            ->when($sort === 'price_asc', fn ($query) => $query->orderBy('price')->orderByDesc('created_at'))
+            ->when($sort === 'price_desc', fn ($query) => $query->orderByDesc('price')->orderByDesc('created_at'))
+            ->when($sort === 'name_asc', fn ($query) => $query->orderBy('name'))
             ->paginate(12)
             ->withQueryString();
 
-        $categories = Menu::query()
-            ->whereNotNull('category')
-            ->where('category', '!=', '')
-            ->distinct()
-            ->orderBy('category')
-            ->pluck('category');
+        $categories = Category::query()->orderBy('name')->pluck('name');
+        if ($categories->isEmpty()) {
+            $categories = Menu::query()
+                ->whereNotNull('category')
+                ->where('category', '!=', '')
+                ->distinct()
+                ->orderBy('category')
+                ->pluck('category');
+        }
 
-        return view('pages.index', compact('menus', 'categories', 'category'));
+        return view('pages.index', compact('menus', 'categories', 'category', 'sort'));
     }
 
     /**
@@ -77,6 +88,7 @@ class MenuController extends Controller
             'image' => ['nullable', 'image', 'max:5120'],
         ]);
         $data['is_available'] = $request->boolean('is_available');
+        $this->ensureCategoryExists($data['category'] ?? null);
         if ($request->hasFile('image')) {
             $data['image_url'] = 'storage/'.$request->file('image')->store('menu-images', 'public');
         }
@@ -89,9 +101,20 @@ class MenuController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Menu $menu)
+    public function show(Menu $menu): View
     {
-        return response()->json($menu);
+        $relatedMenus = Menu::query()
+            ->where('id', '!=', $menu->id)
+            ->where('is_available', true)
+            ->when(
+                filled($menu->category),
+                fn ($query) => $query->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$menu->category])
+            )
+            ->orderByDesc('created_at')
+            ->limit(4)
+            ->get();
+
+        return view('pages.show', compact('menu', 'relatedMenus'));
     }
 
     /**
@@ -117,6 +140,9 @@ class MenuController extends Controller
             'image' => ['nullable', 'image', 'max:5120'],
         ]);
         $data['is_available'] = $request->boolean('is_available');
+        if (array_key_exists('category', $data)) {
+            $this->ensureCategoryExists($data['category']);
+        }
         if ($request->hasFile('image')) {
             $this->deleteStoredImage($menu->image_url);
             $data['image_url'] = 'storage/'.$request->file('image')->store('menu-images', 'public');
@@ -154,10 +180,28 @@ class MenuController extends Controller
             'name' => ['label' => 'Name', 'type' => 'text', 'required' => true],
             'description' => ['label' => 'Description', 'type' => 'textarea'],
             'price' => ['label' => 'Price', 'type' => 'number', 'required' => true, 'step' => '0.01', 'min' => '0'],
-            'category' => ['label' => 'Category', 'type' => 'text'],
+            'category' => [
+                'label' => 'Category',
+                'type' => 'searchable_select',
+                'nullable' => true,
+                'placeholder' => 'Select a category...',
+                'options' => Category::query()->orderBy('name')->pluck('name', 'name')->all(),
+            ],
             'image' => ['label' => 'Menu image', 'type' => 'file', 'accept' => 'image/*'],
             'is_available' => ['label' => 'Available', 'type' => 'checkbox'],
         ];
+    }
+
+    private function ensureCategoryExists(?string $categoryName): void
+    {
+        $clean = trim((string) $categoryName);
+        if ($clean === '') {
+            return;
+        }
+        Category::firstOrCreate(
+            ['name' => $clean],
+            ['slug' => Str::slug($clean) ?: Str::lower(preg_replace('/\s+/', '-', $clean))]
+        );
     }
 
     private function deleteStoredImage(?string $imageUrl): void

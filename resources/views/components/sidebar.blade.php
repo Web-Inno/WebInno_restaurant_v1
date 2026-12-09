@@ -1,15 +1,77 @@
-@props(['category'])
-<aside>
-    <div class="">logo</div>
-    <div class="">X</div>
+@props([
+    'categories',
+    'activeCategory' => 'all',
+])
 
-    <div class="">
-        <ul>
-            @foreach ($category as $item)
+{{-- Mobile Category Slide-Over Sidebar --}}
+<div
+    id="mobile-category-sidebar"
+    class="fixed inset-0 z-50 hidden lg:hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mobile-category-title"
+    aria-hidden="true"
+>
+    <div
+        class="fixed inset-0 bg-stone-900/50 backdrop-blur-sm transition-opacity"
+        data-category-backdrop
+    ></div>
+
+    <aside class="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl">
+        <div class="flex items-center justify-between border-b border-stone-200 px-5 py-4">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500 text-white">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                    </svg>
+                </span>
+                <h2 id="mobile-category-title" class="text-base font-semibold text-stone-900">
+                    Categories
+                </h2>
+            </div>
+
+            <button
+                type="button"
+                class="rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                data-category-close
+                aria-label="Close categories menu"
+            >
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto p-4" aria-label="Mobile menu categories">
+            <ul class="space-y-1.5">
                 <li>
-                    <a href="{{ route('category.show', $item->id) }}">{{ $item->name }}</a>
+                    <button
+                        type="button"
+                        data-category-filter="all"
+                        data-category-label="All Categories"
+                        class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ strtolower($activeCategory) === 'all' ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                    >
+                        <span>All</span>
+                    </button>
                 </li>
-            @endforeach
-        </ul>
-    </div>
-</aside>
+
+                @foreach ($categories as $cat)
+                    @php
+                        $catKey = strtolower(trim((string) $cat));
+                        $isActive = strtolower(trim((string) $activeCategory)) === $catKey;
+                    @endphp
+                    <li>
+                        <button
+                            type="button"
+                            data-category-filter="{{ $catKey }}"
+                            data-category-label="{{ $cat }}"
+                            class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ $isActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                        >
+                            <span>{{ $cat }}</span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </nav>
+    </aside>
+</div>

@@ -49,14 +49,17 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'table_token' => ['required', 'exists:tables,public_token'],
+            'table_token' => ['nullable', 'exists:tables,public_token'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_id' => ['required', 'exists:menus,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string'],
         ]);
-        $table = Table::where('public_token', $data['table_token'])->firstOrFail();
-        abort_unless(in_array($table->status, ['available', 'occupied'], true), 422, 'This table cannot accept orders right now.');
+        $table = null;
+        if (! empty($data['table_token'])) {
+            $table = Table::where('public_token', $data['table_token'])->firstOrFail();
+            abort_unless(in_array($table->status, ['available', 'occupied'], true), 422, 'This table cannot accept orders right now.');
+        }
 
         $order = DB::transaction(function () use ($data, $table) {
             $menus = Menu::query()
@@ -78,7 +81,7 @@ class OrderController extends Controller
             });
             $subtotal = $lineItems->sum(fn (array $item) => (float) $item['unit_price'] * $item['quantity']);
             $order = Order::create([
-                'table_id' => $table->id,
+                'table_id' => $table?->id,
                 'order_number' => 'ORD-'.Str::upper(Str::random(10)),
                 'status' => 'pending',
                 'subtotal' => $subtotal,
@@ -101,6 +104,16 @@ class OrderController extends Controller
         return response()->json($order->load(['table', 'items.menu']));
     }
 
+    public function status(Order $order)
+    {
+        return response()->json([
+            'order_number' => $order->order_number,
+            'status' => $order->status,
+            'table_name' => $order->table?->name,
+            'updated_at' => $order->updated_at?->toIso8601String(),
+        ]);
+    }
+
     /**
      * Show the form for editing the specified resource.
      */
@@ -120,6 +133,17 @@ class OrderController extends Controller
         $order->update($data);
 
         return redirect()->route('admin.orders')->with('success', 'Order updated successfully.');
+    }
+
+    public function updateStatus(Request $request, int $id): RedirectResponse
+    {
+        $order = Order::findOrFail($id);
+        $data = $request->validate([
+            'status' => ['required', 'in:pending,in_progress,completed,cancelled'],
+        ]);
+        $order->update(['status' => $data['status']]);
+
+        return redirect()->route('admin.orders')->with('success', "Order {$order->order_number} marked as ".str_replace('_', ' ', $data['status']).'.');
     }
 
     /**

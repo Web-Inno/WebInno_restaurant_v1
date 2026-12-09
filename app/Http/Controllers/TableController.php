@@ -46,15 +46,7 @@ class TableController extends Controller
         ]);
         $table = Table::create($data);
 
-        $qrCode = new QrCode(data: $table->menu_url, size: 500, margin: 16);
-        $png = (new PngWriter)->write($qrCode)->getString();
-        $path = "qr-codes/table-{$table->public_token}.png";
-        Storage::disk('public')->put($path, $png);
-
-        $table->forceFill([
-            'qr_code_path' => $path,
-            'qr_code_url' => route('tables.qr', $table->public_token),
-        ])->save();
+        $this->generateQrForTable($table);
 
         if ($request->routeIs('admin.tables.store')) {
             return redirect()->route('admin.tables')->with('success', 'Table created successfully.');
@@ -82,6 +74,38 @@ class TableController extends Controller
         );
     }
 
+    public function generateQr(int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $this->generateQrForTable($table);
+
+        return redirect()->route('admin.tables')->with('success', "QR code generated for Table {$table->name}.");
+    }
+
+    public function printQr(int $id): View
+    {
+        $table = Table::findOrFail($id);
+        if (! $table->qr_code_path || ! Storage::disk('public')->exists($table->qr_code_path)) {
+            $this->generateQrForTable($table);
+            $table->refresh();
+        }
+
+        return view('admin.tables.print-qr', compact('table'));
+    }
+
+    private function generateQrForTable(Table $table): void
+    {
+        $qrCode = new QrCode(data: $table->menu_url, size: 500, margin: 16);
+        $png = (new PngWriter)->write($qrCode)->getString();
+        $path = "qr-codes/table-{$table->public_token}.png";
+        Storage::disk('public')->put($path, $png);
+
+        $table->forceFill([
+            'qr_code_path' => $path,
+            'qr_code_url' => route('tables.qr', $table->public_token),
+        ])->save();
+    }
+
     /**
      * Show the form for editing the specified resource.
      */
@@ -104,6 +128,17 @@ class TableController extends Controller
         $table->update($data);
 
         return redirect()->route('admin.tables')->with('success', 'Table updated successfully.');
+    }
+
+    public function updateStatus(Request $request, int $id): RedirectResponse
+    {
+        $table = Table::findOrFail($id);
+        $data = $request->validate([
+            'status' => ['required', 'in:available,occupied,reserved'],
+        ]);
+        $table->update(['status' => $data['status']]);
+
+        return redirect()->route('admin.tables')->with('success', "Table {$table->name} is now {$data['status']}.");
     }
 
     /**

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Create Account | RestoMenu</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -73,16 +74,21 @@
 
                     <p class="mt-3 text-sm text-slate-400">
 
-                        Already a member?
-
-                        <a href="{{ route('login') }}" data-page-transition
+                        Return to
+                        <a href="{{ route('admin.home') }}" data-page-transition
                             class="font-semibold text-blue-500 hover:text-blue-700">
-                            Log in
+                            Admin Home
                         </a>
 
                     </p>
 
                 </div>
+
+                @if (session('status'))
+                    <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700" role="status">
+                        {{ session('status') }}
+                    </div>
+                @endif
 
 
                 <!-- REGISTER FORM -->
@@ -136,6 +142,21 @@
 
                     </div>
 
+
+                    <!-- ROLE -->
+                    <div class="mb-3">
+                        <label for="role" class="block mb-2 text-xs font-semibold text-slate-600">
+                            Account Role
+                        </label>
+                        <select id="role" name="role"
+                            class="w-full rounded-xl border border-transparent bg-[#f3f6fa] px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 @error('role') border-red-400 @enderror">
+                            <option value="user" @selected(old('role', 'user') === 'user')>Staff / User</option>
+                            <option value="admin" @selected(old('role') === 'admin')>Admin</option>
+                        </select>
+                        @error('role')
+                            <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p>
+                        @enderror
+                    </div>
 
                     <!-- PASSWORD -->
                     <div class="mb-3">

@@ -1,9 +1,14 @@
 @props([
     'menu',
-    'placeholderImage',
+    'placeholderImage' => '',
 ])
 
 @php
+    if ($placeholderImage === '') {
+        $placeholderSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none"><rect width="640" height="400" fill="#F5F5F4"/><circle cx="320" cy="185" r="56" fill="#E7E5E4"/><path d="M298 158v54M290 158v20c0 5 3.5 9 8 9s8-4 8-9v-20M344 158c-8 0-14 8-14 19v13h14v22" stroke="#A8A29E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text x="320" y="275" text-anchor="middle" fill="#78716C" font-family="sans-serif" font-size="18" font-weight="600">RestoMenu</text></svg>';
+        $placeholderImage = 'data:image/svg+xml;base64,' . base64_encode($placeholderSvg);
+    }
+
     $rawImage = trim((string) ($menu->image_url ?? ''));
     if ($rawImage === '') {
         $resolvedImage = $placeholderImage;
@@ -32,6 +37,9 @@
     data-menu-card
     data-menu-id="{{ $menu->id }}"
     data-category="{{ $categoryKey }}"
+    data-price="{{ (float) $menu->price }}"
+    data-name="{{ strtolower((string) $menu->name) }}"
+    data-created-at="{{ $menu->created_at?->timestamp ?? 0 }}"
 >
     <div class="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
         <img
@@ -56,7 +64,9 @@
     <div class="flex flex-1 flex-col p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
             <h2 class="text-base font-semibold leading-snug text-stone-900">
-                {{ $menu->name }}
+                <a href="{{ route('menus.show', $menu) }}" class="transition hover:text-orange-600 focus:outline-none focus:underline">
+                    {{ $menu->name }}
+                </a>
             </h2>
             <span class="shrink-0 text-base font-bold text-orange-600">
                 ${{ number_format((float) $menu->price, 2) }}
@@ -74,15 +84,13 @@
         @endif
 
         <div class="mt-auto flex items-center gap-2 pt-4">
-            <button
-                type="button"
+            <a
+                href="{{ route('menus.show', $menu) }}"
                 class="inline-flex flex-1 items-center justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1"
-                data-action="view-detail"
-                data-menu-id="{{ $menu->id }}"
                 aria-label="View details for {{ $menu->name }}"
             >
                 View Detail
-            </button>
+            </a>
 
             <button
                 type="button"

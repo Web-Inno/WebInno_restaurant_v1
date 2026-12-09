@@ -21,6 +21,7 @@ class GuestMenuTest extends TestCase
         $this->get(route('guest.menu', $table->public_token))
             ->assertOk()
             ->assertSee('Table A1')
+            ->assertSee($table->public_token)
             ->assertSee('Tea');
     }
 
@@ -44,7 +45,9 @@ class GuestMenuTest extends TestCase
     {
         Storage::fake('public');
 
-        $response = $this->actingAs(User::factory()->create())->postJson('/tables', [
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->actingAs($admin)->postJson('/tables', [
             'name' => 'B2',
             'capacity' => 4,
         ]);
@@ -56,9 +59,40 @@ class GuestMenuTest extends TestCase
         $table = Table::where('public_token', $response->json('public_token'))->firstOrFail();
         Storage::disk('public')->assertExists($table->qr_code_path);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs($admin)
             ->get($response->json('qr_code_url'))
             ->assertOk()
             ->assertHeader('content-type', 'image/png');
+    }
+
+    public function test_menu_detail_page_shows_dish_and_related_options(): void
+    {
+        $burger = Menu::create([
+            'name' => 'Classic Burger',
+            'description' => 'Grilled beef patty',
+            'price' => 9.50,
+            'category' => 'Mains',
+            'is_available' => true,
+        ]);
+        $pasta = Menu::create([
+            'name' => 'Creamy Pasta',
+            'price' => 11.00,
+            'category' => 'Mains',
+            'is_available' => true,
+        ]);
+        $tea = Menu::create([
+            'name' => 'Iced Tea',
+            'price' => 3.00,
+            'category' => 'Drinks',
+            'is_available' => true,
+        ]);
+
+        $this->get(route('menus.show', $burger))
+            ->assertOk()
+            ->assertSee('Classic Burger')
+            ->assertSee('Grilled beef patty')
+            ->assertSee('Related Menu Options')
+            ->assertSee('Creamy Pasta')
+            ->assertSee('Iced Tea');
     }
 }

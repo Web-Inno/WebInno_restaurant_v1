@@ -2,106 +2,305 @@
 
 @section('title', ($record ? 'Edit ' : 'Create ') . $title . ' | Admin Panel')
 @section('page-title', ($record ? 'Edit ' : 'Create ') . $title)
-@section('page-subtitle', 'Enter the details below')
+@section('page-subtitle', $record ? "Update {$title} #{$record->id}" : "Add a new " . strtolower($title) . ' record')
 
 @section('content')
-    <div class="mb-5">
-        <a href="{{ route("admin.{$resource}") }}" class="text-sm underline">Back to {{ strtolower($title) }}</a>
+    <div class="mx-auto max-w-4xl">
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <a
+                href="{{ route("admin.{$resource}") }}"
+                class="inline-flex items-center gap-2 rounded-xl border border-stone-200/80 bg-white/70 px-3.5 py-2 text-sm font-medium text-stone-700 shadow-sm backdrop-blur transition hover:bg-white hover:text-orange-600 dark:border-stone-700 dark:bg-stone-800/70 dark:text-stone-200 dark:hover:bg-stone-800"
+            >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                Back to {{ strtolower($title) }}
+            </a>
+
+            <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold {{ $record ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' }}">
+                {{ $record ? 'Editing #' . $record->id : 'New ' . $title }}
+            </span>
+        </div>
+
+        <form method="POST"
+            action="{{ $record ? route("admin.{$resource}.update", $record->id) : route("admin.{$resource}.store") }}"
+            enctype="multipart/form-data"
+            class="admin-glass-card p-6 sm:p-8">
+            @csrf
+            @if ($record)
+                @method('PUT')
+            @endif
+
+            @if ($errors->any())
+                <div role="alert" class="mb-6 rounded-xl border border-red-200/80 bg-red-50/80 p-4 text-sm text-red-800 backdrop-blur dark:border-red-900/50 dark:bg-red-950/50 dark:text-red-300">
+                    <p class="font-semibold">Please fix the following:</p>
+                    <ul class="mt-2 list-inside list-disc">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            @if ($resource === 'orders' && $record)
+                <section class="admin-glass-subcard mb-6 p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-base font-bold text-slate-900 dark:text-white">Order {{ $record->order_number }}</h2>
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $record->created_at?->format('M j, Y H:i') }}</span>
+                    </div>
+                    <ul class="mt-3 divide-y divide-slate-200/60 text-sm text-slate-700 dark:divide-slate-700/60 dark:text-slate-300">
+                        @foreach ($record->items as $item)
+                            <li class="flex justify-between gap-3 py-2">
+                                <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
+                                <span class="font-medium">${{ number_format((float) $item->unit_price * $item->quantity, 2) }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-3 flex justify-between border-t border-stone-200/70 pt-3 text-sm font-bold text-stone-900 dark:border-stone-700/60 dark:text-white">
+                        <span>Subtotal</span>
+                        <span class="text-orange-600 dark:text-orange-400">${{ number_format((float) $record->subtotal, 2) }}</span>
+                    </p>
+                </section>
+            @endif
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                @foreach ($fields as $name => $field)
+                    @php
+                        $value = $field['type'] === 'password'
+                            ? ''
+                            : old($name, $record?->{$name} ?? ($name === 'is_available' ? true : null));
+                        $isFullWidth = in_array($field['type'], ['textarea', 'file', 'checkbox'], true) || count($fields) === 1;
+                        $inputClasses = 'w-full rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-sm text-stone-900 backdrop-blur outline-none transition placeholder:text-stone-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100 dark:placeholder:text-stone-500';
+                    @endphp
+                    <div class="{{ $isFullWidth ? 'sm:col-span-2' : '' }}">
+                        @if ($field['type'] === 'checkbox')
+                            <label class="admin-glass-subcard flex cursor-pointer items-center justify-between gap-4 p-4">
+                                <div>
+                                    <span class="block text-sm font-semibold text-stone-800 dark:text-stone-100">{{ $field['label'] }}</span>
+                                    <span class="block text-xs text-stone-500 dark:text-stone-400">Toggle visibility for customer ordering</span>
+                                </div>
+                                <input type="checkbox" name="{{ $name }}" value="1" @checked((bool) $value)
+                                    class="h-5 w-5 rounded-md border-stone-300 text-orange-500 focus:ring-orange-500 dark:border-stone-600 dark:bg-stone-800">
+                            </label>
+                        @else
+                            <label for="{{ $name }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                {{ $field['label'] }}
+                                @if ($field['required'] ?? false)
+                                    <span class="text-red-500">*</span>
+                                @endif
+                            </label>
+
+                            @if ($field['type'] === 'textarea')
+                                <textarea id="{{ $name }}" name="{{ $name }}" rows="4"
+                                    class="{{ $inputClasses }}"
+                                    @required($field['required'] ?? false)>{{ $value }}</textarea>
+                            @elseif ($field['type'] === 'file')
+                                <div class="admin-glass-subcard flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+                                    @php
+                                        $currentImage = null;
+                                        if ($record && $record->image_url) {
+                                            $currentImage = str_starts_with($record->image_url, 'http')
+                                                ? $record->image_url
+                                                : asset(ltrim(str_starts_with($record->image_url, 'storage/') ? $record->image_url : 'storage/' . ltrim($record->image_url, '/'), '/'));
+                                        }
+                                    @endphp
+                                    <img
+                                        id="preview-{{ $name }}"
+                                        src="{{ $currentImage ?? '' }}"
+                                        alt="Current menu image"
+                                        class="h-24 w-24 shrink-0 rounded-xl border border-slate-200 object-cover dark:border-slate-700 {{ $currentImage ? '' : 'hidden' }}"
+                                    >
+                                    <div class="min-w-0 flex-1">
+                                        <input id="{{ $name }}" name="{{ $name }}" type="file" accept="{{ $field['accept'] ?? '' }}"
+                                            data-image-preview-input="preview-{{ $name }}"
+                                            class="w-full rounded-xl border border-stone-300/80 bg-white/75 p-2 text-sm text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 py-1.5 file:text-xs file:font-semibold file:text-orange-700 hover:file:bg-orange-100 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:file:bg-orange-950/60 dark:file:text-orange-300">
+                                        <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Optional image, up to 5 MB. Leave empty to keep the current image.</p>
+                                    </div>
+                                </div>
+                            @elseif ($field['type'] === 'searchable_select')
+                                @php
+                                    $selectedLabel = filled($value)
+                                        ? ($field['options'][$value] ?? $value)
+                                        : ($field['placeholder'] ?? 'Select an option...');
+                                @endphp
+                                <div class="relative" data-admin-searchable-select>
+                                    <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}" data-ss-input>
+                                    <button
+                                        type="button"
+                                        data-ss-trigger
+                                        aria-haspopup="listbox"
+                                        aria-expanded="false"
+                                        class="flex w-full items-center justify-between rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-left text-sm text-stone-800 backdrop-blur transition hover:border-stone-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100 dark:hover:border-stone-600"
+                                    >
+                                        <span data-ss-label class="{{ filled($value) ? 'text-stone-900 dark:text-stone-100' : 'text-stone-400 dark:text-stone-500' }}">{{ $selectedLabel }}</span>
+                                        <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+
+                                    <div data-ss-panel class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-xl border border-stone-200/80 bg-white/95 shadow-xl backdrop-blur-xl dark:border-stone-700 dark:bg-stone-900/95" role="listbox">
+                                        <div class="border-b border-stone-100 p-2 dark:border-stone-800">
+                                            <input
+                                                type="search"
+                                                data-ss-search
+                                                placeholder="Search {{ strtolower($field['label']) }}..."
+                                                class="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-800 outline-none focus:border-orange-400 focus:bg-white dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"
+                                            >
+                                        </div>
+                                        <ul class="max-h-56 overflow-y-auto p-1" data-ss-list>
+                                            @if ($field['nullable'] ?? false)
+                                                <li data-ss-option-item data-ss-text="no category none">
+                                                    <button
+                                                        type="button"
+                                                        data-ss-option=""
+                                                        data-ss-option-label="{{ $field['placeholder'] ?? 'No category' }}"
+                                                        class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+                                                    >
+                                                        No category
+                                                    </button>
+                                                </li>
+                                            @endif
+                                            @foreach ($field['options'] as $optionValue => $optionLabel)
+                                                <li data-ss-option-item data-ss-text="{{ strtolower((string) $optionLabel) }}">
+                                                    <button
+                                                        type="button"
+                                                        data-ss-option="{{ $optionValue }}"
+                                                        data-ss-option-label="{{ $optionLabel }}"
+                                                        class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition {{ (string) $value === (string) $optionValue ? 'bg-orange-50 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300' : 'text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800' }}"
+                                                    >
+                                                        <span>{{ $optionLabel }}</span>
+                                                    </button>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                        <p data-ss-empty class="hidden px-3 py-2.5 text-center text-xs text-slate-500 dark:text-slate-400">
+                                            No matching {{ strtolower($field['label']) }}.
+                                        </p>
+                                    </div>
+                                </div>
+                            @elseif ($field['type'] === 'select')
+                                <select id="{{ $name }}" name="{{ $name }}" class="{{ $inputClasses }}">
+                                    @if ($field['nullable'] ?? false)
+                                        <option value="">No table</option>
+                                    @endif
+                                    @foreach ($field['options'] as $optionValue => $optionLabel)
+                                        <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <input id="{{ $name }}" name="{{ $name }}" type="{{ $field['type'] }}"
+                                    value="{{ $value }}" class="{{ $inputClasses }}"
+                                    @required($field['required'] ?? false)
+                                    @if (isset($field['step'])) step="{{ $field['step'] }}" @endif
+                                    @if (isset($field['min'])) min="{{ $field['min'] }}" @endif>
+                            @endif
+                        @endif
+                        @error($name)
+                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="mt-7 flex flex-wrap items-center justify-end gap-3 border-t border-stone-200/70 pt-5 dark:border-stone-700/60">
+                <a href="{{ route("admin.{$resource}") }}" class="rounded-xl border border-stone-200/80 bg-white/75 px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-white dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-200 dark:hover:bg-stone-800">Cancel</a>
+                <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">
+                    {{ $record ? 'Save changes' : 'Create ' . strtolower($title) }}
+                </button>
+            </div>
+        </form>
     </div>
 
-    <form method="POST"
-        action="{{ $record ? route("admin.{$resource}.update", $record->id) : route("admin.{$resource}.store") }}"
-        enctype="multipart/form-data"
-        class="max-w-2xl space-y-5 rounded-xl border border-slate-200 bg-white p-6">
-        @csrf
-        @if ($record)
-            @method('PUT')
-        @endif
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('[data-image-preview-input]').forEach((fileInput) => {
+                const preview = document.getElementById(fileInput.dataset.imagePreviewInput);
+                if (!preview) return;
+                fileInput.addEventListener('change', () => {
+                    const file = fileInput.files && fileInput.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        preview.src = e.target.result;
+                        preview.classList.remove('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                });
+            });
 
-        @if ($errors->any())
-            <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                <p class="font-semibold">Please fix the following:</p>
-                <ul class="mt-2 list-inside list-disc">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+            document.querySelectorAll('[data-admin-searchable-select]').forEach((wrapper) => {
+                const input = wrapper.querySelector('[data-ss-input]');
+                const trigger = wrapper.querySelector('[data-ss-trigger]');
+                const label = wrapper.querySelector('[data-ss-label]');
+                const panel = wrapper.querySelector('[data-ss-panel]');
+                const search = wrapper.querySelector('[data-ss-search]');
+                const items = Array.from(wrapper.querySelectorAll('[data-ss-option-item]'));
+                const empty = wrapper.querySelector('[data-ss-empty]');
 
-        @if ($resource === 'orders' && $record)
-            <section class="rounded-lg border border-slate-200 p-4">
-                <h2 class="font-semibold">Order {{ $record->order_number }}</h2>
-                <ul class="mt-3 space-y-2 text-sm">
-                    @foreach ($record->items as $item)
-                        <li class="flex justify-between gap-3">
-                            <span>{{ $item->quantity }} × {{ $item->menu?->name ?? 'Removed menu item' }}</span>
-                            <span>{{ number_format((float) $item->unit_price * $item->quantity, 2) }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-                <p class="mt-3 border-t border-slate-200 pt-3 text-sm font-medium">
-                    Subtotal: {{ number_format((float) $record->subtotal, 2) }}
-                </p>
-            </section>
-        @endif
+                if (!input || !trigger || !label || !panel) return;
 
-        @foreach ($fields as $name => $field)
-            @php
-                $value = old($name, $record?->{$name} ?? ($name === 'is_available' ? true : null));
-            @endphp
-            <div>
-                @if ($field['type'] === 'checkbox')
-                    <label class="flex items-center gap-2">
-                        <input type="checkbox" name="{{ $name }}" value="1" @checked((bool) $value)>
-                        <span>{{ $field['label'] }}</span>
-                    </label>
-                @else
-                    <label for="{{ $name }}" class="mb-1 block text-sm font-medium">{{ $field['label'] }}</label>
-                    @if ($field['type'] === 'textarea')
-                        <textarea id="{{ $name }}" name="{{ $name }}" rows="4"
-                            class="w-full rounded-lg border border-slate-300 p-2"
-                            @required($field['required'] ?? false)>{{ $value }}</textarea>
-                    @elseif ($field['type'] === 'file')
-                        @if ($record && $record->image_url)
-                            @php
-                                $currentImage = str_starts_with($record->image_url, 'http')
-                                    ? $record->image_url
-                                    : asset(ltrim(str_starts_with($record->image_url, 'storage/') ? $record->image_url : 'storage/' . ltrim($record->image_url, '/'), '/'));
-                            @endphp
-                            <img src="{{ $currentImage }}" alt="Current menu image" class="mb-2 h-24 w-24 rounded object-cover">
-                        @endif
-                        <input id="{{ $name }}" name="{{ $name }}" type="file" accept="{{ $field['accept'] ?? '' }}"
-                            class="w-full rounded-lg border border-slate-300 p-2">
-                        <p class="mt-1 text-xs text-slate-500">Optional image, up to 5 MB. Leave empty to keep the current image.</p>
-                    @elseif ($field['type'] === 'select')
-                        <select id="{{ $name }}" name="{{ $name }}" class="w-full rounded-lg border border-slate-300 p-2">
-                            @if ($field['nullable'] ?? false)
-                                <option value="">No table</option>
-                            @endif
-                            @foreach ($field['options'] as $optionValue => $optionLabel)
-                                <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
-                            @endforeach
-                        </select>
-                    @else
-                        <input id="{{ $name }}" name="{{ $name }}" type="{{ $field['type'] }}"
-                            value="{{ $value }}" class="w-full rounded-lg border border-slate-300 p-2"
-                            @required($field['required'] ?? false)
-                            @if (isset($field['step'])) step="{{ $field['step'] }}" @endif
-                            @if (isset($field['min'])) min="{{ $field['min'] }}" @endif>
-                    @endif
-                @endif
-                @error($name)
-                    <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
-                @enderror
-            </div>
-        @endforeach
+                const filterItems = (query) => {
+                    const q = (query || '').toLowerCase().trim();
+                    let visible = 0;
+                    items.forEach((li) => {
+                        const text = li.dataset.ssText || '';
+                        const matches = q === '' || text.includes(q);
+                        li.classList.toggle('hidden', !matches);
+                        if (matches) visible += 1;
+                    });
+                    if (empty) empty.classList.toggle('hidden', visible > 0);
+                };
 
-        <div class="flex gap-3">
-            <button type="submit" class="rounded-lg border border-slate-300 px-4 py-2 font-medium">
-                {{ $record ? 'Save changes' : 'Create ' . strtolower($title) }}
-            </button>
-            <a href="{{ route("admin.{$resource}") }}" class="rounded-lg border border-slate-300 px-4 py-2">Cancel</a>
-        </div>
-    </form>
+                const closePanel = () => {
+                    panel.classList.add('hidden');
+                    trigger.setAttribute('aria-expanded', 'false');
+                };
+
+                trigger.addEventListener('click', () => {
+                    const isHidden = panel.classList.contains('hidden');
+                    panel.classList.toggle('hidden', !isHidden);
+                    trigger.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    if (isHidden && search) {
+                        search.value = '';
+                        filterItems('');
+                        search.focus();
+                    }
+                });
+
+                if (search) {
+                    search.addEventListener('input', () => filterItems(search.value));
+                }
+
+                wrapper.addEventListener('click', (event) => {
+                    const opt = event.target.closest('[data-ss-option]');
+                    if (!opt) return;
+                    const val = opt.dataset.ssOption || '';
+                    input.value = val;
+                    label.textContent = opt.dataset.ssOptionLabel || 'No category';
+                    label.className = val
+                        ? 'text-stone-900 dark:text-stone-100'
+                        : 'text-stone-400 dark:text-stone-500';
+
+                    wrapper.querySelectorAll('[data-ss-option]').forEach((btn) => {
+                        const active = btn === opt && val !== '';
+                        btn.className = active
+                            ? 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition bg-orange-50 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
+                            : 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800';
+                    });
+
+                    closePanel();
+                });
+
+                document.addEventListener('click', (event) => {
+                    if (!wrapper.contains(event.target)) {
+                        closePanel();
+                    }
+                });
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') closePanel();
+                });
+            });
+        });
+    </script>
 @endsection
