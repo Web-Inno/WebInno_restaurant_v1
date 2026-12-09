@@ -42,4 +42,37 @@ class AdminMenuTest extends TestCase
         $this->get(route('admin.menus.create'))->assertOk()->assertSee('Menu image');
         $this->get(route('admin.menus.edit', $menu->id))->assertOk()->assertSee('Current menu image');
     }
+
+    public function test_admin_can_crud_categories_and_rename_syncs_menus(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.categories.store'), ['name' => 'Appetizers'])
+            ->assertRedirect(route('admin.categories'));
+
+        $this->assertDatabaseHas('categories', ['name' => 'Appetizers', 'slug' => 'appetizers']);
+
+        $menu = Menu::create([
+            'name' => 'Spring Rolls',
+            'price' => 4.50,
+            'category' => 'Appetizers',
+        ]);
+
+        $category = \App\Models\Category::where('name', 'Appetizers')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put(route('admin.categories.update', $category->id), ['name' => 'Starters'])
+            ->assertRedirect(route('admin.categories'));
+
+        $this->assertDatabaseHas('categories', ['id' => $category->id, 'name' => 'Starters', 'slug' => 'starters']);
+        $this->assertDatabaseHas('menus', ['id' => $menu->id, 'category' => 'Starters']);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.categories.destroy', $category->id))
+            ->assertRedirect(route('admin.categories'));
+
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+        $this->assertDatabaseHas('menus', ['id' => $menu->id, 'category' => null]);
+    }
 }

@@ -13,7 +13,7 @@ class GuestMenuController extends Controller
 
         return view('guest.menu', [
             'table' => $table,
-            'menus' => Menu::where('is_available', true)->orderBy('category')->orderBy('name')->get(),
+            'menus' => Menu::where('is_available', true)->orderByDesc('created_at')->orderByDesc('id')->get(),
         ]);
     }
 }

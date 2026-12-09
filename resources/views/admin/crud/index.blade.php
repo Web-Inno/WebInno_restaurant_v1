@@ -17,7 +17,11 @@
         <p role="status" class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{{ session('success') }}</p>
     @endif
 
-    @if (in_array($resource, ['menus', 'orders'], true))
+    @if (session('error'))
+        <p role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ session('error') }}</p>
+    @endif
+
+    @if (in_array($resource, ['menus', 'orders', 'categories', 'users'], true))
         <form method="GET" action="{{ route("admin.{$resource}") }}" role="search" class="mb-5 flex max-w-lg gap-2">
             <label for="admin-search" class="sr-only">Search {{ strtolower($title) }}</label>
             <input id="admin-search" type="search" name="q" value="{{ $search ?? '' }}"
@@ -53,11 +57,32 @@
                                         {{ $record->table?->name ?? '—' }}
                                     @elseif ($resource === 'tables' && $key === 'qr_code_path')
                                         @if ($record->qr_code_path)
-                                            <a href="{{ route('tables.qr', $record->public_token) }}" title="Download QR code" aria-label="Download QR code for {{ $record->name }}">
-                                                <img src="{{ asset('storage/' . $record->qr_code_path) }}" alt="QR code for {{ $record->name }}" class="h-14 w-14 rounded border border-slate-200">
-                                            </a>
+                                            <div class="flex flex-wrap items-center gap-2.5">
+                                                <a href="{{ route('tables.qr', $record->public_token) }}" title="Download QR code" aria-label="Download QR code for {{ $record->name }}">
+                                                    <img src="{{ asset('storage/' . $record->qr_code_path) }}" alt="QR code for {{ $record->name }}" class="h-14 w-14 rounded border border-slate-200">
+                                                </a>
+                                                <div class="flex flex-col gap-1 text-xs">
+                                                    <a href="{{ route('admin.tables.qr.print', $record->id) }}"
+                                                        class="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50">
+                                                        Print
+                                                    </a>
+                                                    <form method="POST" action="{{ route('admin.tables.qr.generate', $record->id) }}">
+                                                        @csrf
+                                                        <button type="submit"
+                                                            class="inline-flex w-full items-center justify-center rounded-md border border-slate-200 px-2.5 py-1 text-slate-600 hover:bg-slate-50">
+                                                            Regenerate
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
                                         @else
-                                            <span class="text-slate-500">Not generated</span>
+                                            <form method="POST" action="{{ route('admin.tables.qr.generate', $record->id) }}">
+                                                @csrf
+                                                <button type="submit"
+                                                    class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                                                    Generate QR
+                                                </button>
+                                            </form>
                                         @endif
                                     @elseif ($resource === 'menus' && $key === 'image_url')
                                         @if ($record->image_url)
@@ -76,6 +101,52 @@
                                         @else
                                             <span class="inline-flex h-14 w-14 items-center justify-center rounded bg-slate-100 text-xs text-slate-500">No image</span>
                                         @endif
+                                    @elseif ($resource === 'tables' && $key === 'status')
+                                        <form method="POST" action="{{ route('admin.tables.status', $record->id) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <label for="table-status-{{ $record->id }}" class="sr-only">Table status</label>
+                                            <select
+                                                id="table-status-{{ $record->id }}"
+                                                name="status"
+                                                onchange="this.form.submit()"
+                                                class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none transition {{ $record->status === 'available' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : ($record->status === 'occupied' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-100 text-slate-700') }}"
+                                            >
+                                                <option value="available" @selected($record->status === 'available')>Available</option>
+                                                <option value="occupied" @selected($record->status === 'occupied')>Occupied</option>
+                                                <option value="reserved" @selected($record->status === 'reserved')>Reserved</option>
+                                            </select>
+                                        </form>
+                                    @elseif ($resource === 'orders' && $key === 'status')
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <form method="POST" action="{{ route('admin.orders.status', $record->id) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <label for="order-status-{{ $record->id }}" class="sr-only">Order status</label>
+                                                <select
+                                                    id="order-status-{{ $record->id }}"
+                                                    name="status"
+                                                    onchange="this.form.submit()"
+                                                    class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold outline-none transition {{ $record->status === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : ($record->status === 'in_progress' ? 'border-blue-200 bg-blue-50 text-blue-700' : ($record->status === 'cancelled' ? 'border-red-200 bg-red-50 text-red-700' : 'border-amber-200 bg-amber-50 text-amber-700')) }}"
+                                                >
+                                                    <option value="pending" @selected($record->status === 'pending')>Pending</option>
+                                                    <option value="in_progress" @selected($record->status === 'in_progress')>In progress</option>
+                                                    <option value="completed" @selected($record->status === 'completed')>Completed</option>
+                                                    <option value="cancelled" @selected($record->status === 'cancelled')>Cancelled</option>
+                                                </select>
+                                            </form>
+                                            @if ($record->status === 'pending')
+                                                <form method="POST" action="{{ route('admin.orders.status', $record->id) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="status" value="in_progress">
+                                                    <button type="submit"
+                                                        class="rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700">
+                                                        Accept
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
                                     @elseif ($key === 'is_available')
                                         {{ $record->is_available ? 'Yes' : 'No' }}
                                     @elseif ($key === 'price' || $key === 'subtotal')

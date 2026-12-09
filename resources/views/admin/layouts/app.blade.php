@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>@yield('title', 'Admin Panel')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -41,7 +42,11 @@
 
                 <!-- Sidebar logo and mobile close button -->
                 <div class="flex items-center justify-between px-8 pb-8 pt-9">
-                    <span class="text-[21px] font-semibold tracking-tight">RestoMenu</span>
+                    <a href="{{ route('home') }}"
+                        title="Back to client site"
+                        class="text-[21px] font-semibold tracking-tight text-white transition hover:text-blue-100 focus:outline-none focus:ring-2 focus:ring-white/70 rounded-lg">
+                        RestoMenu
+                    </a>
 
                     <button id="sidebar-close" type="button"
                         class="p-2 text-white transition rounded-lg hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
@@ -97,6 +102,15 @@
                         <span class="whitespace-nowrap text-[15px]">Menu</span>
                     </a>
 
+                    <a href="{{ route('admin.categories') }}"
+                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.categories*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                        </svg>
+                        <span class="whitespace-nowrap text-[15px]">Categories</span>
+                    </a>
+
                     <a href="{{ route('admin.tables') }}"
                         class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.tables*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -105,6 +119,15 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />
                         </svg>
                         <span class="whitespace-nowrap text-[15px]">Table</span>
+                    </a>
+
+                    <a href="{{ route('admin.users') }}"
+                        class="flex min-h-[46px] items-center gap-4 rounded-full px-5 py-3 transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.users*') ? 'bg-white text-blue-700 shadow-sm' : 'text-white hover:bg-blue-600' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v6m3-3h-6M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0" />
+                        </svg>
+                        <span class="whitespace-nowrap text-[15px]">Users</span>
                     </a>
                 </nav>
 
@@ -155,7 +178,14 @@
                     </div>
 
                     <!-- Navbar actions -->
-                    <div class="ml-auto flex shrink-0 items-center">
+                    <div class="ml-auto flex shrink-0 items-center gap-4">
+                        <a href="{{ route('profile.edit') }}"
+                            class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition hover:text-blue-600 sm:text-sm">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />
+                            </svg>
+                            <span>{{ Auth::user()?->name ?? 'Profile' }}</span>
+                        </a>
                         <form method="POST" action="{{ route('logout') }}" class="ml-1">
                             @csrf
                             <button type="submit"

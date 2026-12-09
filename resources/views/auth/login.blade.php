@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Login | RestoMenu</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -44,13 +45,6 @@
                     <a href="/" class="transition text-slate-400 hover:text-blue-500">
                         Home
                     </a>
-
-                    @if (Route::has('register'))
-                        <a href="{{ route('register') }}" data-page-transition
-                            class="font-medium transition text-slate-600 hover:text-blue-500">
-                            Join
-                        </a>
-                    @endif
 
                 </nav>
             </header>
@@ -200,21 +194,6 @@
                     </button>
 
                 </form>
-
-
-                <!-- REGISTER LINK -->
-                @if (Route::has('register'))
-                    <p class="text-xs text-center mt-7 text-slate-400">
-
-                        Don't have an account?
-
-                        <a href="{{ route('register') }}" data-page-transition
-                            class="font-semibold text-blue-500 hover:text-blue-700">
-                            Create account
-                        </a>
-
-                    </p>
-                @endif
 
             </div>
 

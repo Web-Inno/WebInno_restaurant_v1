@@ -48,4 +48,64 @@ class GuestOrderTest extends TestCase
 
         $this->assertFalse(Route::has('admin.orders.create'));
     }
+
+    public function test_guest_can_place_an_order_without_table_token(): void
+    {
+        $menu = Menu::create(['name' => 'Coffee', 'price' => 3.50, 'is_available' => true]);
+
+        $this->postJson(route('orders.store'), [
+            'items' => [
+                ['menu_id' => $menu->id, 'quantity' => 1],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('table_id', null)
+            ->assertJsonPath('subtotal', '3.50');
+    }
+
+    public function test_admin_can_quick_update_table_and_order_statuses(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $table = Table::create(['name' => 'C1', 'capacity' => 4, 'status' => 'available']);
+        $order = Order::create([
+            'table_id' => $table->id,
+            'order_number' => 'ORD-TEST12345',
+            'status' => 'pending',
+            'subtotal' => 10.00,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.tables.status', $table->id), ['status' => 'occupied'])
+            ->assertRedirect(route('admin.tables'));
+
+        $this->assertDatabaseHas('tables', ['id' => $table->id, 'status' => 'occupied']);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status', $order->id), ['status' => 'in_progress'])
+            ->assertRedirect(route('admin.orders'));
+
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'in_progress']);
+    }
+
+    public function test_guest_can_poll_order_status_by_order_number(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::create([
+            'order_number' => 'ORD-TRACK9999',
+            'status' => 'pending',
+            'subtotal' => 12.00,
+        ]);
+
+        $this->getJson(route('orders.status', $order->order_number))
+            ->assertOk()
+            ->assertJsonPath('order_number', 'ORD-TRACK9999')
+            ->assertJsonPath('status', 'pending');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.status', $order->id), ['status' => 'in_progress'])
+            ->assertRedirect(route('admin.orders'));
+
+        $this->getJson(route('orders.status', $order->order_number))
+            ->assertOk()
+            ->assertJsonPath('status', 'in_progress');
+    }
 }
