@@ -23,9 +23,20 @@
     $categoryLabel = filled($menu->category) ? $menu->category : 'Uncategorized';
     $isAvailable = (bool) $menu->is_available;
     $allPageMenus = collect([$menu])->merge($relatedMenus ?? collect());
+
+    $sidebarCategories = \App\Models\Category::query()->orderBy('name')->pluck('name');
+    if ($sidebarCategories->isEmpty()) {
+        $sidebarCategories = \App\Models\Menu::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+    }
 @endphp
 
 <x-menu-layout :menus="$allPageMenus" :title="$menu->name . ' · RestoMenu'">
+    <x-sidebar :categories="$sidebarCategories" :active-category="$categoryLabel" :navigate="true" />
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div class="mb-6">
             <a

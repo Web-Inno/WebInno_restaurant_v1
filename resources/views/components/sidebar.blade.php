@@ -1,12 +1,13 @@
 @props([
     'categories',
     'activeCategory' => 'all',
+    'navigate' => false,
 ])
 
 {{-- Mobile Category Slide-Over Sidebar --}}
 <div
     id="mobile-category-sidebar"
-    class="fixed inset-0 z-50 hidden lg:hidden"
+    class="fixed inset-0 z-[60] hidden lg:hidden"
     role="dialog"
     aria-modal="true"
     aria-labelledby="mobile-category-title"
@@ -45,14 +46,23 @@
         <nav class="flex-1 overflow-y-auto p-4" aria-label="Mobile menu categories">
             <ul class="space-y-1.5">
                 <li>
-                    <button
-                        type="button"
-                        data-category-filter="all"
-                        data-category-label="All Categories"
-                        class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ strtolower($activeCategory) === 'all' ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
-                    >
-                        <span>All</span>
-                    </button>
+                    @if ($navigate)
+                        <a
+                            href="{{ route('home') }}"
+                            class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ strtolower($activeCategory) === 'all' ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                        >
+                            <span>All</span>
+                        </a>
+                    @else
+                        <button
+                            type="button"
+                            data-category-filter="all"
+                            data-category-label="All Categories"
+                            class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ strtolower($activeCategory) === 'all' ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                        >
+                            <span>All</span>
+                        </button>
+                    @endif
                 </li>
 
                 @foreach ($categories as $cat)
@@ -61,14 +71,23 @@
                         $isActive = strtolower(trim((string) $activeCategory)) === $catKey;
                     @endphp
                     <li>
-                        <button
-                            type="button"
-                            data-category-filter="{{ $catKey }}"
-                            data-category-label="{{ $cat }}"
-                            class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ $isActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
-                        >
-                            <span>{{ $cat }}</span>
-                        </button>
+                        @if ($navigate)
+                            <a
+                                href="{{ route('home', ['category' => $cat]) }}"
+                                class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ $isActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                            >
+                                <span>{{ $cat }}</span>
+                            </a>
+                        @else
+                            <button
+                                type="button"
+                                data-category-filter="{{ $catKey }}"
+                                data-category-label="{{ $cat }}"
+                                class="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-orange-500 {{ $isActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                            >
+                                <span>{{ $cat }}</span>
+                            </button>
+                        @endif
                     </li>
                 @endforeach
             </ul>

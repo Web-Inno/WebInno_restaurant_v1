@@ -153,6 +153,7 @@ class ReportController extends Controller
         ];
 
         $breakdown = $this->buildBreakdown($activeOrders, $groupFormat, $labelFormat);
+        $chartSeries = $this->buildChartSeries($activeOrders, $period, $start, $end, $groupFormat);
         $topItems = $this->buildTopItems($activeOrders);
 
         return [
@@ -162,9 +163,57 @@ class ReportController extends Controller
             'rangeLabel' => $rangeLabel,
             'summary' => $summary,
             'breakdown' => $breakdown,
+            'chartSeries' => $chartSeries,
             'topItems' => $topItems,
             'orders' => $orders,
         ];
+    }
+
+    /**
+     * Build a continuous time-series array (with zero-filled buckets) for the line chart.
+     *
+     * @return array<int, array{label: string, short_label: string, orders_count: int, revenue: float}>
+     */
+    private function buildChartSeries(
+        Collection $activeOrders,
+        string $period,
+        Carbon $start,
+        Carbon $end,
+        string $groupFormat
+    ): array {
+        $grouped = $activeOrders->groupBy(
+            fn (Order $order) => $order->created_at?->format($groupFormat) ?? 'Unknown'
+        );
+
+        $series = [];
+        $cursor = $start->copy();
+
+        while ($cursor->lte($end)) {
+            $key = $cursor->format($groupFormat);
+            $bucket = $grouped->get($key, collect());
+
+            [$label, $shortLabel] = match ($period) {
+                'weekly' => [$cursor->format('D, M j'), $cursor->format('D')],
+                'monthly' => [$cursor->format('M j, Y'), $cursor->format('j')],
+                'yearly' => [$cursor->format('F Y'), $cursor->format('M')],
+                default => [$cursor->format('H:00'), $cursor->format('H:00')],
+            };
+
+            $series[] = [
+                'label' => $label,
+                'short_label' => $shortLabel,
+                'orders_count' => $bucket->count(),
+                'revenue' => round((float) $bucket->sum('subtotal'), 2),
+            ];
+
+            match ($period) {
+                'weekly', 'monthly' => $cursor->addDay(),
+                'yearly' => $cursor->addMonth(),
+                default => $cursor->addHour(),
+            };
+        }
+
+        return $series;
     }
 
     private function buildBreakdown(Collection $activeOrders, string $groupFormat, string $labelFormat): array
