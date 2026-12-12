@@ -35,7 +35,7 @@
 <body>
 
      <nav class="flex justify-center items-center mt-5">
-        <div class="flex items-center gap-4 bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-4xl w-70 md:w-80 lg:w-100 border border-amber-600">
+        <div class="flex items-center gap-4 bg-[rgba(20,20,20,0.5)] backdrop-blur-3xl mt-5 px-4 py-2 rounded-3xl w-70 md:w-80 lg:w-100 border border-amber-600">
             <a href="{{ route('admin.home') }}">
                 <h3 class="text-[white] text-2xl font-extrabold font-sans cursor-pointer" >RestoMenu</h3>
             </a>
