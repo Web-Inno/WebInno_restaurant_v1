@@ -146,6 +146,20 @@
                                 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />',
                             ],
                         ],
+                        'Customer Growth' => [
+    [
+        'label' => 'Customers',
+        'route' => 'admin.customers',
+        'active' => 'admin.customers*',
+        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />',
+    ],
+    [
+        'label' => 'Promotions',
+        'route' => 'admin.promotions',
+        'active' => 'admin.promotions*',
+        'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.3 5.2 5.7.5-4.3 3.8 1.3 5.5L12 15l-5 3 1.3-5.5L4 8.7l5.7-.5L12 3z" />',
+    ],
+],
                         'System' => [
                             [
                                 'label' => 'Settings',
@@ -650,7 +664,7 @@
                     }
                 } catch (err) {
                     if (audioStatusEl) {
-                        audioStatusEl.textContent = 'Sound blocked by browser — click Test Sound to enable';
+                        audioStatusEl.textContent = 'Sound blocked by browser ΓÇö click Test Sound to enable';
                         audioStatusEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
                     }
                 }
@@ -667,7 +681,7 @@
 
                 const toast = document.createElement('div');
                 toast.className = 'rounded-2xl border border-orange-300/80 bg-white/95 p-4 shadow-2xl shadow-orange-500/15 backdrop-blur-xl dark:border-orange-500/40 dark:bg-stone-900/95';
-                const tableTag = payload.table_name ? `Table ${escapeHtml(payload.table_name)} · ` : '';
+                const tableTag = payload.table_name ? `Table ${escapeHtml(payload.table_name)} ┬╖ ` : '';
                 const typeLabel = escapeHtml(String(payload.order_type || 'order').replace('_', '-').toUpperCase());
 
                 toast.innerHTML = `
