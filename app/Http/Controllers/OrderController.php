@@ -540,7 +540,25 @@ class OrderController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
         $order->update($data);
+        if (
+            $order->status === 'cancelled' &&
+            isset($data['status']) &&
+            $data['status'] !== 'cancelled'
+        ) {
+            throw ValidationException::withMessages([
+                'status' => 'Cancelled orders cannot be reopened.',
+            ]);
+        }
 
+        if (
+            $order->payment_status === 'rejected_refunded' &&
+            isset($data['payment_status']) &&
+            $data['payment_status'] !== 'rejected_refunded'
+        ) {
+            throw ValidationException::withMessages([
+                'payment_status' => 'Rejected and refunded orders cannot be reactivated.',
+            ]);
+        }
         return redirect()->route('admin.orders')->with('success', 'Order updated successfully.');
     }
 
@@ -577,10 +595,29 @@ class OrderController extends Controller
 
     public function updateStatus(Request $request, int $id): RedirectResponse
     {
+
         $order = Order::findOrFail($id);
         $data = $request->validate([
             'status' => ['required', 'in:pending,in_progress,out_for_delivery,completed,cancelled'],
         ]);
+
+        if (
+            $order->status === 'cancelled' &&
+            $data['status'] !== 'cancelled'
+        ) {
+            throw ValidationException::withMessages([
+                'status' => 'Cancelled orders cannot be reopened.',
+            ]);
+        }
+
+        if (
+            $order->payment_status === 'rejected_refunded' &&
+            $data['status'] !== 'cancelled'
+        ) {
+            throw ValidationException::withMessages([
+                'status' => 'Rejected and refunded orders cannot be reactivated.',
+            ]);
+        }
         $order->update(['status' => $data['status']]);
 
         return redirect()->route('admin.orders')->with('success', "Order {$order->order_number} marked as " . str_replace('_', ' ', $data['status']) . '.');

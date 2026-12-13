@@ -5,8 +5,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\PaymentSettingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
@@ -115,6 +117,39 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
         Route::put('/orders/{id}', [OrderController::class, 'update'])->name('orders.update');
         Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
+
+        // Promotion Management
+        Route::get('/promotions', [PromotionController::class, 'index'])
+            ->name('promotions');
+
+        Route::get('/promotions/create', [PromotionController::class, 'create'])
+            ->name('promotions.create');
+
+        Route::post('/promotions', [PromotionController::class, 'store'])
+            ->name('promotions.store');
+
+        Route::get('/promotions/{id}/edit', [PromotionController::class, 'edit'])
+            ->name('promotions.edit');
+
+        Route::get('/promotions/{id}/issue', [PromotionController::class, 'issueForm'])
+            ->name('promotions.issue-form');
+
+        Route::post('/promotions/{id}/issue', [PromotionController::class, 'issueCoupon'])
+            ->name('promotions.issue');
+
+        Route::put('/promotions/{id}', [PromotionController::class, 'update'])
+            ->name('promotions.update');
+
+        Route::patch('/promotions/{id}/toggle', [PromotionController::class, 'toggleStatus'])
+            ->name('promotions.toggle');
+
+        // Customer CRM Management
+        Route::get('/customers', [CustomerController::class, 'index'])
+            ->name('customers');
+
+        Route::get('/customers/{id}', [CustomerController::class, 'show'])
+            ->whereNumber('id')
+            ->name('customers.show');
 
         Route::get('/payment-qr', [PaymentSettingController::class, 'index'])->name('payment-qr');
         Route::post('/payment-qr', [PaymentSettingController::class, 'update'])->name('payment-qr.update');

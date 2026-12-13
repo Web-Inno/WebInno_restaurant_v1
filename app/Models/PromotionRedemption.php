@@ -11,12 +11,16 @@ class PromotionRedemption extends Model
         'customer_coupon_id',
         'order_id',
         'discount_amount',
+        'reversed_at',
+
     ];
 
     protected function casts(): array
     {
         return [
             'discount_amount' => 'decimal:2',
+            'reversed_at' => 'datetime',
+
         ];
     }
 

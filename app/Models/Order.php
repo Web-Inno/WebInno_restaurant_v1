@@ -39,6 +39,7 @@ class Order extends Model
             'delivery_fee' => 'decimal:2',
             'payment_reviewed_at' => 'datetime',
             'loyalty_processed_at' => 'datetime',
+            'loyalty_reversed_at' => 'datetime',
             'items_subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
         ];
@@ -62,21 +63,19 @@ class Order extends Model
     protected static function booted(): void
     {
         static::updated(function (Order $order) {
-
             if ($order->wasChanged(['status', 'payment_status'])) {
-                app(LoyaltyService::class)
-                    ->processCompletedOrder($order);
+                app(LoyaltyService::class)->syncOrder($order);
             }
         });
     }
 
     public function customerCoupon(): BelongsTo
-{
-    return $this->belongsTo(CustomerCoupon::class);
-}
+    {
+        return $this->belongsTo(CustomerCoupon::class);
+    }
 
-public function promotionRedemption(): HasOne
-{
-    return $this->hasOne(PromotionRedemption::class);
-}
+    public function promotionRedemption(): HasOne
+    {
+        return $this->hasOne(PromotionRedemption::class);
+    }
 }

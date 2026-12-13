@@ -9,7 +9,7 @@
     <title>@yield('title', 'Admin Panel')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <script>
-        (function () {
+        (function() {
             try {
                 var saved = localStorage.getItem('adminTheme');
                 if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -25,7 +25,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="w-full min-h-screen bg-transparent text-stone-800 transition-colors dark:text-stone-100 lg:h-screen lg:overflow-hidden">
+<body
+    class="w-full min-h-screen bg-transparent text-stone-800 transition-colors dark:text-stone-100 lg:h-screen lg:overflow-hidden">
     <div aria-hidden="true" class="admin-glass-bg pointer-events-none fixed inset-0 z-0"></div>
     {{-- Top Progress Bar & Loading Pill --}}
     <div id="admin-top-progress"
@@ -36,7 +37,8 @@
         class="pointer-events-none fixed right-4 top-3 z-[70] hidden items-center gap-2 rounded-full border border-white/60 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-stone-700 shadow-md backdrop-blur-xl dark:border-stone-700/70 dark:bg-stone-900/85 dark:text-stone-200"
         role="status" aria-live="polite">
         <svg class="h-3.5 w-3.5 animate-spin text-orange-500" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+            </circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
         </svg>
         <span>Loading...</span>
@@ -46,9 +48,11 @@
         {{-- Decorative background only on the admin home screen --}}
         <div aria-hidden="true" class="admin-home-bg pointer-events-none fixed inset-0 z-0"></div>
         <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[160px] overflow-hidden">
-            <svg class="absolute inset-x-0 bottom-0 h-full w-full" viewBox="0 0 1440 160" preserveAspectRatio="none" fill="none">
+            <svg class="absolute inset-x-0 bottom-0 h-full w-full" viewBox="0 0 1440 160" preserveAspectRatio="none"
+                fill="none">
                 <path fill="rgba(139, 92, 246, 0.10)" d="M0 96c160-48 320-48 480 0s320 48 480 0 320-48 480 0v64H0Z" />
-                <path fill="rgba(59, 130, 246, 0.08)" d="M0 116c120-32 240-32 360 0s240 32 360 0 240-32 360 0 240 32 360 0v44H0Z" />
+                <path fill="rgba(59, 130, 246, 0.08)"
+                    d="M0 116c120-32 240-32 360 0s240 32 360 0 240-32 360 0 240 32 360 0v44H0Z" />
                 <path fill="rgba(249, 115, 22, 0.07)" d="M0 132c180-28 360-28 540 0s360 28 540 0 240-20 360 0v28H0Z" />
             </svg>
         </div>
@@ -56,7 +60,8 @@
 
     <!-- Main application container -->
     <div class="relative z-10 flex w-full min-h-screen">
-        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : '' }}">
+        <div
+            class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : '' }}">
             @unless (request()->routeIs('admin.home'))
                 <!-- Mobile sidebar overlay -->
                 <button id="sidebar-overlay" type="button"
@@ -66,172 +71,205 @@
 
                 <!-- Sidebar -->
                 <aside id="admin-sidebar"
-                class="admin-glass-sidebar fixed inset-y-0 left-0 z-50 flex h-screen w-[256px] -translate-x-full flex-col overflow-hidden text-white shadow-2xl transition-all duration-300 ease-in-out lg:w-[224px] lg:translate-x-0 lg:shadow-none"
-                aria-label="Admin navigation">
+                    class="admin-glass-sidebar fixed inset-y-0 left-0 z-50 flex h-screen w-[256px] -translate-x-full flex-col overflow-hidden text-white shadow-2xl transition-all duration-300 ease-in-out lg:w-[224px] lg:translate-x-0 lg:shadow-none"
+                    aria-label="Admin navigation">
 
-                <!-- Sidebar logo and mobile close button -->
-                <div class="flex items-center justify-between border-b border-white/20 px-5 py-5 dark:border-stone-800/80">
-                    <a id="sidebar-brand-link" href="{{ route('home') }}"
-                        title="Back to client site"
-                        class="flex items-center gap-2.5 rounded-xl px-1 py-1 text-lg font-bold tracking-tight text-white transition hover:text-orange-100 focus:outline-none focus:ring-2 focus:ring-white/70">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm dark:bg-orange-500 dark:text-white">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
+                    <!-- Sidebar logo and mobile close button -->
+                    <div
+                        class="flex items-center justify-between border-b border-white/20 px-5 py-5 dark:border-stone-800/80">
+                        <a id="sidebar-brand-link" href="{{ route('home') }}" title="Back to client site"
+                            class="flex items-center gap-2.5 rounded-xl px-1 py-1 text-lg font-bold tracking-tight text-white transition hover:text-orange-100 focus:outline-none focus:ring-2 focus:ring-white/70">
+                            <span
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm dark:bg-orange-500 dark:text-white">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M4 3v7a4 4 0 004 4v7M8 3v7M16 3v18M16 3c2.5 0 4 2.5 4 6s-1.5 5-4 5" />
+                                </svg>
+                            </span>
+                            <span class="sidebar-label truncate">RestoMenu</span>
+                        </a>
+
+                        <button id="sidebar-close" type="button"
+                            class="p-1.5 text-white/80 transition rounded-lg hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
+                            aria-label="Close sidebar">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
                             </svg>
-                        </span>
-                        <span class="sidebar-label truncate">RestoMenu</span>
-                    </a>
+                        </button>
+                    </div>
 
-                    <button id="sidebar-close" type="button"
-                        class="p-1.5 text-white/80 transition rounded-lg hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 lg:hidden"
-                        aria-label="Close sidebar">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
+                    @php
+                        $pendingOrdersCount = \App\Models\Order::where('status', 'pending')->count();
+                        $navGroups = [
+                            'Overview' => [
+                                [
+                                    'label' => 'Dashboard',
+                                    'route' => 'admin.dashboard',
+                                    'active' => 'admin.dashboard',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M4 19V5m0 14h16" /><path stroke-linecap="round" stroke-linejoin="round" d="m7 15 4-4 3 2 5-6" />',
+                                ],
+                                [
+                                    'label' => 'Reports',
+                                    'route' => 'admin.reports',
+                                    'active' => 'admin.reports*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />',
+                                ],
+                            ],
+                            'Operations' => [
+                                [
+                                    'label' => 'Orders',
+                                    'route' => 'admin.orders',
+                                    'active' => 'admin.orders*',
+                                    'badge' => $pendingOrdersCount > 0 ? $pendingOrdersCount : null,
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.4 12.2a2 2 0 002 1.6h9.9a2 2 0 002-1.6L23 8H6" /><circle cx="10" cy="21" r="1" /><circle cx="19" cy="21" r="1" />',
+                                ],
+                                [
+                                    'label' => 'Menu',
+                                    'route' => 'admin.menus',
+                                    'active' => 'admin.menus*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1016 0H4z" /><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0116 0M12 4v8m-5-6 2 6m8-6-2 6" />',
+                                ],
+                                [
+                                    'label' => 'Categories',
+                                    'route' => 'admin.categories',
+                                    'active' => 'admin.categories*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />',
+                                ],
+                                [
+                                    'label' => 'Tables',
+                                    'route' => 'admin.tables',
+                                    'active' => 'admin.tables*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />',
+                                ],
+                            ],
+                            'Customer Growth' => [
+                                [
+                                    'label' => 'Customers',
+                                    'route' => 'admin.customers',
+                                    'active' => 'admin.customers*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 10v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />',
+                                ],
+                                [
+                                    'label' => 'Promotions',
+                                    'route' => 'admin.promotions',
+                                    'active' => 'admin.promotions*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.3 5.2 5.7.5-4.3 3.8 1.3 5.5L12 15l-5 3 1.3-5.5L4 8.7l5.7-.5L12 3z" />',
+                                ],
+                            ],
+                            'System' => [
+                                [
+                                    'label' => 'Payment QR',
+                                    'route' => 'admin.payment-qr',
+                                    'active' => 'admin.payment-qr*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4 0h-2m0-3v6" />',
+                                ],
+                                [
+                                    'label' => 'Users',
+                                    'route' => 'admin.users',
+                                    'active' => 'admin.users*',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M18 9v6m3-3h-6M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0" />',
+                                ],
+                                [
+                                    'label' => 'Profile',
+                                    'route' => 'profile.edit',
+                                    'active' => 'profile.edit',
+                                    'icon' =>
+                                        '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />',
+                                ],
+                            ],
+                        ];
+                    @endphp
 
-                @php
-                    $pendingOrdersCount = \App\Models\Order::where('status', 'pending')->count();
-                    $navGroups = [
-                        'Overview' => [
-                            [
-                                'label' => 'Dashboard',
-                                'route' => 'admin.dashboard',
-                                'active' => 'admin.dashboard',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 19V5m0 14h16" /><path stroke-linecap="round" stroke-linejoin="round" d="m7 15 4-4 3 2 5-6" />',
-                            ],
-                            [
-                                'label' => 'Reports',
-                                'route' => 'admin.reports',
-                                'active' => 'admin.reports*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z" />',
-                            ],
-                        ],
-                        'Operations' => [
-                            [
-                                'label' => 'Orders',
-                                'route' => 'admin.orders',
-                                'active' => 'admin.orders*',
-                                'badge' => $pendingOrdersCount > 0 ? $pendingOrdersCount : null,
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l2.4 12.2a2 2 0 002 1.6h9.9a2 2 0 002-1.6L23 8H6" /><circle cx="10" cy="21" r="1" /><circle cx="19" cy="21" r="1" />',
-                            ],
-                            [
-                                'label' => 'Menu',
-                                'route' => 'admin.menus',
-                                'active' => 'admin.menus*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 1016 0H4z" /><path stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0116 0M12 4v8m-5-6 2 6m8-6-2 6" />',
-                            ],
-                            [
-                                'label' => 'Categories',
-                                'route' => 'admin.categories',
-                                'active' => 'admin.categories*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />',
-                            ],
-                            [
-                                'label' => 'Tables',
-                                'route' => 'admin.tables',
-                                'active' => 'admin.tables*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18M5 8v11h14V8" /><path stroke-linecap="round" stroke-linejoin="round" d="M8 8V5h8v3M8 12h8M8 15h5" />',
-                            ],
-                        ],
-                        'System' => [
-                            [
-                                'label' => 'Payment QR',
-                                'route' => 'admin.payment-qr',
-                                'active' => 'admin.payment-qr*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4 0h-2m0-3v6" />',
-                            ],
-                            [
-                                'label' => 'Users',
-                                'route' => 'admin.users',
-                                'active' => 'admin.users*',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M18 9v6m3-3h-6M13 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0" />',
-                            ],
-                            [
-                                'label' => 'Profile',
-                                'route' => 'profile.edit',
-                                'active' => 'profile.edit',
-                                'icon' => '<path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />',
-                            ],
-                        ],
-                    ];
-                @endphp
-
-                <!-- Sidebar navigation -->
-                <nav class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
-                    @foreach ($navGroups as $groupLabel => $links)
-                        @php
-                            $groupKey = strtolower($groupLabel);
-                            $hasActiveLink = collect($links)->contains(fn ($item) => request()->routeIs($item['active']));
-                        @endphp
-                        <div data-nav-group="{{ $groupKey }}" data-has-active="{{ $hasActiveLink ? 'true' : 'false' }}">
-                            <button
-                                type="button"
-                                data-nav-group-toggle="{{ $groupKey }}"
-                                aria-expanded="true"
-                                aria-controls="nav-group-{{ $groupKey }}"
-                                class="sidebar-label mb-1.5 flex w-full items-center gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
-                            >
-                                <span data-nav-group-symbol class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-white/35 bg-white/10 text-[11px] font-bold leading-none dark:border-slate-600 dark:bg-slate-800">+</span>
-                                <span>{{ $groupLabel }}</span>
-                            </button>
-                            <div id="nav-group-{{ $groupKey }}" data-nav-group-list class="ml-2 space-y-1 border-l border-white/20 pl-2 dark:border-slate-700/70">
-                                @foreach ($links as $item)
-                                    @php($isActive = request()->routeIs($item['active']))
-                                    <a href="{{ route($item['route']) }}"
-                                        title="{{ $item['label'] }}"
-                                        aria-current="{{ $isActive ? 'page' : 'false' }}"
-                                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ $isActive ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
-                                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                                            {!! $item['icon'] !!}
-                                        </svg>
-                                        <span class="sidebar-label flex-1 truncate">{{ $item['label'] }}</span>
-                                        @if (!empty($item['badge']))
-                                            <span class="sidebar-badge inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold {{ $isActive ? 'bg-orange-100 text-orange-700 dark:bg-white/20 dark:text-white' : 'bg-white text-orange-600 dark:bg-orange-500 dark:text-white' }}">
-                                                {{ $item['badge'] }}
-                                            </span>
-                                        @endif
-                                    </a>
-                                @endforeach
+                    <!-- Sidebar navigation -->
+                    <nav class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+                        @foreach ($navGroups as $groupLabel => $links)
+                            @php
+                                $groupKey = strtolower($groupLabel);
+                                $hasActiveLink = collect($links)->contains(
+                                    fn($item) => request()->routeIs($item['active']),
+                                );
+                            @endphp
+                            <div data-nav-group="{{ $groupKey }}"
+                                data-has-active="{{ $hasActiveLink ? 'true' : 'false' }}">
+                                <button type="button" data-nav-group-toggle="{{ $groupKey }}" aria-expanded="true"
+                                    aria-controls="nav-group-{{ $groupKey }}"
+                                    class="sidebar-label mb-1.5 flex w-full items-center gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/50 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white">
+                                    <span data-nav-group-symbol
+                                        class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-white/35 bg-white/10 text-[11px] font-bold leading-none dark:border-slate-600 dark:bg-slate-800">+</span>
+                                    <span>{{ $groupLabel }}</span>
+                                </button>
+                                <div id="nav-group-{{ $groupKey }}" data-nav-group-list
+                                    class="ml-2 space-y-1 border-l border-white/20 pl-2 dark:border-slate-700/70">
+                                    @foreach ($links as $item)
+                                        @php($isActive = request()->routeIs($item['active']))
+                                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}"
+                                            aria-current="{{ $isActive ? 'page' : 'false' }}"
+                                            class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ $isActive ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
+                                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor"
+                                                viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                                                {!! $item['icon'] !!}
+                                            </svg>
+                                            <span class="sidebar-label flex-1 truncate">{{ $item['label'] }}</span>
+                                            @if (!empty($item['badge']))
+                                                <span
+                                                    class="sidebar-badge inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold {{ $isActive ? 'bg-orange-100 text-orange-700 dark:bg-white/20 dark:text-white' : 'bg-white text-orange-600 dark:bg-orange-500 dark:text-white' }}">
+                                                    {{ $item['badge'] }}
+                                                </span>
+                                            @endif
+                                        </a>
+                                    @endforeach
+                                </div>
                             </div>
-                        </div>
-                    @endforeach
-                </nav>
+                        @endforeach
+                    </nav>
 
-                <div class="border-t border-white/20 p-3 space-y-1 dark:border-stone-800/80">
-                    <a href="{{ route('admin.home') }}"
-                        title="Admin Home"
-                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
-                        </svg>
-                        <span class="sidebar-label truncate">Admin Home</span>
-                    </a>
-                    <a href="{{ route('home') }}"
-                        title="Client Menu Site"
-                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white">
-                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7m0-7L10 14M5 10v9a2 2 0 002 2h9" />
-                        </svg>
-                        <span class="sidebar-label truncate">Client Menu Site</span>
-                    </a>
-                </div>
+                    <div class="border-t border-white/20 p-3 space-y-1 dark:border-stone-800/80">
+                        <a href="{{ route('admin.home') }}" title="Admin Home"
+                            class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                stroke-width="1.75" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
+                            </svg>
+                            <span class="sidebar-label truncate">Admin Home</span>
+                        </a>
+                        <a href="{{ route('home') }}" title="Client Menu Site"
+                            class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white">
+                            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                stroke-width="1.75" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M14 3h7v7m0-7L10 14M5 10v9a2 2 0 002 2h9" />
+                            </svg>
+                            <span class="sidebar-label truncate">Client Menu Site</span>
+                        </a>
+                    </div>
                 </aside>
             @endunless
 
             <!-- Main content -->
-            <main id="admin-main" class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out lg:h-screen lg:overflow-y-auto {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[224px]' }}">
+            <main id="admin-main"
+                class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out lg:h-screen lg:overflow-y-auto {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[224px]' }}">
 
                 <!-- Top navbar -->
                 <header
                     class="relative mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-orange-200/60 bg-white/70 px-4 py-4 shadow-lg shadow-orange-500/5 backdrop-blur-xl dark:border-orange-500/20 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
 
                     <!-- Hamburger and page heading -->
-                    <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
+                    <div
+                        class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
                         @unless (request()->routeIs('admin.home'))
                             <button id="sidebar-toggle" type="button"
                                 class="flex items-center justify-center text-stone-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-stone-200/60 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 lg:hidden"
@@ -245,15 +283,19 @@
 
                             <button id="sidebar-collapse-toggle" type="button"
                                 class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200/80 bg-white/75 text-stone-600 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700/70 dark:bg-stone-800/75 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-orange-400 lg:inline-flex"
-                                aria-label="Toggle sidebar" aria-controls="admin-sidebar" title="Expand / Collapse sidebar">
-                                <svg id="sidebar-collapse-icon" class="h-4 w-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                aria-label="Toggle sidebar" aria-controls="admin-sidebar"
+                                title="Expand / Collapse sidebar">
+                                <svg id="sidebar-collapse-icon" class="h-4 w-4 transition-transform duration-300"
+                                    fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"
+                                    aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                                 </svg>
                             </button>
                         @endunless
 
                         <div class="min-w-0">
-                            <h1 class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-stone-800 dark:text-stone-100 sm:text-3xl' : 'text-xl font-bold truncate text-stone-800 dark:text-stone-100 sm:text-2xl' }}">
+                            <h1
+                                class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-stone-800 dark:text-stone-100 sm:text-3xl' : 'text-xl font-bold truncate text-stone-800 dark:text-stone-100 sm:text-2xl' }}">
                                 @yield('page-title', 'Dashboard')
                             </h1>
                             @php($pageSubtitle = trim($__env->yieldContent('page-subtitle', request()->routeIs('admin.home') ? '' : 'Welcome back')))
@@ -267,28 +309,30 @@
 
                     <!-- Navbar actions -->
                     <div class="ml-auto flex shrink-0 items-center gap-3">
-                        <button
-                            type="button"
-                            id="admin-theme-toggle"
+                        <button type="button" id="admin-theme-toggle"
                             class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200/80 bg-white/75 text-stone-600 transition hover:bg-white hover:text-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700/70 dark:bg-stone-800/75 dark:text-amber-400 dark:hover:bg-stone-800"
-                            aria-label="Toggle dark mode"
-                            title="Toggle Light / Dark Mode"
-                        >
+                            aria-label="Toggle dark mode" title="Toggle Light / Dark Mode">
                             {{-- Sun (shown in dark mode) --}}
-                            <svg id="theme-icon-sun" class="hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <svg id="theme-icon-sun" class="hidden h-4 w-4 dark:block" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                                 <circle cx="12" cy="12" r="4" />
-                                <path stroke-linecap="round" d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.36-6.36-1.41 1.41M8.05 15.95l-1.41 1.41m12.72 0-1.41-1.41M8.05 8.05 6.64 6.64" />
+                                <path stroke-linecap="round"
+                                    d="M12 2v2m0 16v2m10-10h-2M4 12H2m15.36-6.36-1.41 1.41M8.05 15.95l-1.41 1.41m12.72 0-1.41-1.41M8.05 8.05 6.64 6.64" />
                             </svg>
                             {{-- Moon (shown in light mode) --}}
-                            <svg id="theme-icon-moon" class="h-4 w-4 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                            <svg id="theme-icon-moon" class="h-4 w-4 dark:hidden" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
                             </svg>
                         </button>
 
                         <a href="{{ route('profile.edit') }}"
                             class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200/70 bg-white/65 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-white hover:text-orange-600 dark:border-stone-700/70 dark:bg-stone-800/65 dark:text-stone-200 dark:hover:bg-stone-800 dark:hover:text-orange-400 sm:text-sm">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />
                             </svg>
                             <span class="hidden sm:inline">{{ Auth::user()?->name ?? 'Profile' }}</span>
                         </a>
@@ -420,7 +464,8 @@
             document.addEventListener('click', (event) => {
                 const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
                 if (!link) return;
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented)
+                    return;
                 if (link.target === '_blank' || link.hasAttribute('download')) return;
 
                 const href = link.getAttribute('href') || '';
@@ -436,9 +481,9 @@
 
                 startProgress(true);
 
-                const submitter = event.submitter instanceof HTMLElement
-                    ? event.submitter
-                    : form.querySelector('button[type="submit"]');
+                const submitter = event.submitter instanceof HTMLElement ?
+                    event.submitter :
+                    form.querySelector('button[type="submit"]');
 
                 if (submitter && submitter instanceof HTMLButtonElement && !submitter.disabled) {
                     submitter.dataset.originalHtml = submitter.innerHTML;
@@ -511,9 +556,10 @@
                     symbolEl.textContent = isCollapsed ? '+' : '-';
                 };
 
-                const initialCollapsed = hasActive
-                    ? false
-                    : (Object.prototype.hasOwnProperty.call(collapsedGroups, key) ? Boolean(collapsedGroups[key]) : true);
+                const initialCollapsed = hasActive ?
+                    false :
+                    (Object.prototype.hasOwnProperty.call(collapsedGroups, key) ? Boolean(collapsedGroups[
+                        key]) : true);
                 applyState(initialCollapsed);
 
                 toggleBtn.addEventListener('click', () => {
