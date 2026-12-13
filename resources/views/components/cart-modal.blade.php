@@ -336,6 +336,56 @@
                     </div>
                 @endif
 
+                {{-- Coupon Section --}}
+                <div class="rounded-2xl border border-orange-200 bg-orange-50/50 p-3.5 dark:border-orange-500/25 dark:bg-orange-500/10" data-cart-coupon-section>
+                    <p class="mb-2 text-xs font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">
+                        Have a Coupon?
+                    </p>
+
+                    @if (!empty($tableToken))
+                        <div class="mb-3">
+                            <label for="cart-coupon-phone" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                Customer Phone Number
+                            </label>
+                            <input
+                                id="cart-coupon-phone"
+                                type="tel"
+                                data-cart-coupon-phone
+                                autocomplete="tel"
+                                placeholder="Enter your registered phone number"
+                                class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-white dark:placeholder:text-stone-500"
+                            >
+                        </div>
+                    @endif
+
+                    <div class="flex gap-2">
+                        <input
+                            id="cart-coupon-code"
+                            type="text"
+                            data-cart-coupon-code
+                            autocomplete="off"
+                            placeholder="Enter coupon code"
+                            class="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm uppercase text-stone-800 outline-none transition placeholder:normal-case placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-white dark:placeholder:text-stone-500"
+                        >
+                        <button
+                            type="button"
+                            data-cart-coupon-apply
+                            class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            Apply
+                        </button>
+                    </div>
+
+                    <p data-cart-coupon-feedback class="mt-2 hidden text-xs font-medium" aria-live="polite"></p>
+
+                    <div data-cart-available-coupons class="mt-3 hidden space-y-2">
+                        <p class="text-xs font-bold text-stone-700 dark:text-stone-300">
+                            Your Available Coupons
+                        </p>
+                        <div data-cart-available-coupons-list class="space-y-2"></div>
+                    </div>
+                </div>
+
                 <div>
                     <label for="cart-order-notes" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                         Kitchen &amp; Order Instructions (Optional)
@@ -432,6 +482,10 @@
             <div class="mt-1 hidden items-center justify-between text-sm text-stone-600 dark:text-stone-400" data-cart-delivery-fee-row>
                 <span>Delivery fee</span>
                 <span class="font-medium text-stone-900 dark:text-white" data-cart-delivery-fee>0 MMK</span>
+            </div>
+            <div class="mt-1 hidden items-center justify-between text-sm text-emerald-600 dark:text-emerald-400" data-cart-discount-row>
+                <span>Discount</span>
+                <span class="font-semibold" data-cart-discount-amount>-0 MMK</span>
             </div>
             <div class="mt-1.5 flex items-center justify-between text-base font-bold text-stone-900 dark:text-white">
                 <span>Total</span>
