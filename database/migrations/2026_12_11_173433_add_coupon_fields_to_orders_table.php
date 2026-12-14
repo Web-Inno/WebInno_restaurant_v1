@@ -26,7 +26,7 @@ return new class extends Migration
         });
 
         DB::statement(
-            'UPDATE orders SET items_subtotal = GREATEST(COALESCE(subtotal, 0) - COALESCE(delivery_fee, 0), 0)'
+            'UPDATE orders SET items_subtotal = CASE WHEN COALESCE(subtotal, 0) - COALESCE(delivery_fee, 0) > 0 THEN COALESCE(subtotal, 0) - COALESCE(delivery_fee, 0) ELSE 0 END'
         );
     }
 

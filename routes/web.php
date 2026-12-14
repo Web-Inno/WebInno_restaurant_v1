@@ -78,17 +78,6 @@ Route::get('/reservations/{token}', [ReservationController::class, 'show'])->nam
 Route::post('/reservations/{token}/deposit', [ReservationController::class, 'submitDeposit'])->middleware('throttle:10,1')->name('reservations.deposit');
 Route::post('/reservations/{token}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
 
-// Customer order submission and order lookup.
-Route::post('/orders', [OrderController::class, 'store'])
-    ->middleware('throttle:15,1')
-    ->name('orders.store');
-
-Route::get('/orders/lookup', [OrderController::class, 'lookup'])
-    ->name('orders.lookup');
-
-Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])
-    ->name('orders.status');
-
 // Coupon validation and available coupon endpoints (CRM / loyalty feature).
 Route::post('/coupons/validate', [OrderController::class, 'validateCoupon'])
     ->middleware('throttle:30,1')
@@ -97,34 +86,6 @@ Route::post('/coupons/validate', [OrderController::class, 'validateCoupon'])
 Route::post('/coupons/available', [OrderController::class, 'availableCoupons'])
     ->middleware('throttle:10,1')
     ->name('coupons.available');
-
-// Public reservation routes.
-Route::get('/reserve', [ReservationController::class, 'create'])
-    ->name('reservations.create');
-
-Route::get('/reserve/availability', [ReservationController::class, 'availability'])
-    ->name('reservations.availability');
-
-Route::post('/reserve', [ReservationController::class, 'store'])
-    ->middleware('throttle:15,1')
-    ->name('reservations.store');
-
-Route::get('/reservations/lookup', [ReservationController::class, 'lookupForm'])
-    ->name('reservations.lookup');
-
-Route::post('/reservations/lookup', [ReservationController::class, 'lookup'])
-    ->middleware('throttle:15,1')
-    ->name('reservations.lookup.submit');
-
-Route::get('/reservations/{token}', [ReservationController::class, 'show'])
-    ->name('reservations.show');
-
-Route::post('/reservations/{token}/deposit', [ReservationController::class, 'submitDeposit'])
-    ->middleware('throttle:10,1')
-    ->name('reservations.deposit');
-
-Route::post('/reservations/{token}/cancel', [ReservationController::class, 'cancel'])
-    ->name('reservations.cancel');
 
 // Authenticated user profile routes.
 Route::middleware('auth')->group(function () {
@@ -288,7 +249,6 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
         Route::delete('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
-        Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
         Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])
             ->name('notifications.preferences.update');
 
