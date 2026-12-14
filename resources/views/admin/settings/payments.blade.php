@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Manage the MMQR code shown to customers at checkout')
 
 @section('content')
-    <div class="mx-auto w-full max-w-6xl">
+    <div class="w-full">
         @include('admin.settings._nav')
 
         <div class="grid gap-6 md:grid-cols-2">

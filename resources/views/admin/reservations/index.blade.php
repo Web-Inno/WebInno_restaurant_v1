@@ -8,14 +8,14 @@
     @php
         $reservationFilters = [
             'timeframe' => [
-                'defaultLabel' => 'Upcoming',
+                'defaultLabel' => 'All Dates',
                 'value' => $timeframe,
-                'defaultValue' => 'upcoming',
+                'defaultValue' => 'all',
                 'options' => [
+                    'all' => 'All Dates',
                     'upcoming' => 'Upcoming',
                     'today' => 'Today',
                     'past' => 'Past',
-                    'all' => 'All Dates',
                 ],
             ],
             'status' => [
@@ -48,8 +48,19 @@
                     'not_required' => 'Not Required',
                 ],
             ],
+            'sort' => [
+                'defaultLabel' => 'Latest Created',
+                'value' => $sort ?? 'latest',
+                'defaultValue' => 'latest',
+                'options' => [
+                    'latest' => 'Latest Created',
+                    'oldest' => 'Oldest Created',
+                    'soonest' => 'Soonest Time Slot',
+                    'latest_slot' => 'Latest Time Slot',
+                ],
+            ],
         ];
-        $hasActiveFilters = filled($search) || $timeframe !== 'upcoming' || filled($status) || filled($depositStatus);
+        $hasActiveFilters = filled($search) || $timeframe !== 'all' || filled($status) || filled($depositStatus) || (($sort ?? 'latest') !== 'latest');
     @endphp
 
     <div class="space-y-5">
@@ -142,12 +153,20 @@
             </a>
         </section>
 
+        @if ($reservations->isNotEmpty())
+            <x-admin-batch-bar :action="route('admin.reservations.batch-destroy')" entity-label="reservation" />
+        @endif
+
         {{-- Table --}}
         <section class="admin-glass-card overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-orange-200/40 dark:divide-stone-800">
                     <thead class="admin-table-head">
                         <tr>
+                            <th class="w-10 px-4 py-3 text-left">
+                                <input type="checkbox" id="admin-batch-select-all" aria-label="Select all reservations"
+                                    class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 dark:border-stone-600 dark:bg-stone-800">
+                            </th>
                             <th class="px-4 py-3 text-left">Booking</th>
                             <th class="px-4 py-3 text-left">Guest</th>
                             <th class="px-4 py-3 text-left">Table &amp; Party</th>
@@ -159,7 +178,21 @@
                     </thead>
                     <tbody class="admin-table-body text-sm">
                         @forelse ($reservations as $res)
+                            @php
+                                $isProtectedRes = in_array($res->status, [\App\Models\Reservation::STATUS_CONFIRMED, \App\Models\Reservation::STATUS_SEATED], true);
+                            @endphp
                             <tr class="admin-table-row">
+                                <td class="w-10 px-4 py-3">
+                                    <input
+                                        type="checkbox"
+                                        data-batch-checkbox
+                                        value="{{ $res->id }}"
+                                        aria-label="Select reservation {{ $res->booking_reference }}"
+                                        @disabled($isProtectedRes)
+                                        @if ($isProtectedRes) title="Cancel or complete before deleting" @endif
+                                        class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-600 dark:bg-stone-800"
+                                    >
+                                </td>
                                 <td class="px-4 py-3 font-bold text-stone-900 dark:text-white">
                                     {{ $res->booking_reference }}
                                 </td>
@@ -168,7 +201,7 @@
                                     <p class="text-xs text-stone-500 dark:text-stone-400">{{ $res->customer_phone }}</p>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <p class="font-semibold text-stone-900 dark:text-white">Table {{ $res->table?->name }}</p>
+                                    <p class="font-semibold text-stone-900 dark:text-white">{{ $res->tablesLabel() }}</p>
                                     <p class="text-xs text-stone-500 dark:text-stone-400">{{ $res->party_size }} guests</p>
                                 </td>
                                 <td class="px-4 py-3 text-xs text-stone-700 dark:text-stone-300">
@@ -204,7 +237,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-8 text-center text-sm text-stone-500 dark:text-stone-400">
+                                <td colspan="8" class="px-4 py-8 text-center text-sm text-stone-500 dark:text-stone-400">
                                     No reservations match the current filters.
                                 </td>
                             </tr>
@@ -264,5 +297,9 @@
                 if (e.key === 'Escape') closeAll();
             });
         });
+
+        window.rmSubscribeAdminReload?.([
+            { type: 'private', channel: 'admin.reservations', events: ['.reservation.updated'] },
+        ]);
     </script>
 @endsection

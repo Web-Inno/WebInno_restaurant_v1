@@ -81,7 +81,15 @@
 
 
                 <!-- LOGIN FORM -->
-                <form method="POST" action="{{ route('login') }}">
+                @if (session('login_lockout_seconds'))
+                    <div id="login-lockout-banner" class="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800" role="alert">
+                        Too many failed login attempts. Please wait
+                        <span id="login-lockout-timer" class="font-bold">{{ (int) session('login_lockout_seconds') }}</span>s
+                        before trying again.
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('login') }}" id="login-form">
 
                     @csrf
 
@@ -178,19 +186,32 @@
 
 
                     <!-- LOGIN BUTTON -->
-                    <button type="submit"
+                    <button
+                        type="submit"
+                        id="login-submit-btn"
+                        @disabled((int) session('login_lockout_seconds', 0) > 0)
                         class="group flex w-full items-center justify-center gap-2
                            rounded-xl bg-orange-500 px-5 py-3.5
                            text-sm font-semibold text-white
                            shadow-sm shadow-orange-200 transition duration-200
-                           hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 active:scale-[0.99]">
+                           hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 active:scale-[0.99]
+                           disabled:cursor-not-allowed disabled:opacity-70">
 
-                        Log In
+                        <span id="login-btn-default" class="inline-flex items-center gap-2">
+                            <span>Log In</span>
+                            <svg class="w-4 h-4 transition group-hover:translate-x-1" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
+                            </svg>
+                        </span>
 
-                        <svg class="w-4 h-4 transition group-hover:translate-x-1" fill="none" stroke="currentColor"
-                            viewBox="0 0 24 24" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" />
-                        </svg>
+                        <span id="login-btn-loading" class="hidden items-center gap-2">
+                            <svg class="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span>Signing in...</span>
+                        </span>
 
                     </button>
 
@@ -259,6 +280,51 @@
             });
 
         });
+
+        // Login loading spinner & lockout countdown
+        (function () {
+            const form = document.getElementById('login-form');
+            const submitBtn = document.getElementById('login-submit-btn');
+            const defaultLabel = document.getElementById('login-btn-default');
+            const loadingLabel = document.getElementById('login-btn-loading');
+
+            const setLoading = (isLoading) => {
+                if (!submitBtn || !defaultLabel || !loadingLabel) return;
+                submitBtn.disabled = isLoading;
+                defaultLabel.classList.toggle('hidden', isLoading);
+                loadingLabel.classList.toggle('hidden', !isLoading);
+                loadingLabel.classList.toggle('inline-flex', isLoading);
+            };
+
+            form?.addEventListener('submit', () => {
+                if (form.checkValidity()) {
+                    setTimeout(() => setLoading(true), 0);
+                }
+            });
+
+            window.addEventListener('pageshow', () => {
+                const timerEl = document.getElementById('login-lockout-timer');
+                if (!timerEl || Number(timerEl.textContent || 0) <= 0) {
+                    setLoading(false);
+                }
+            });
+
+            const timerEl = document.getElementById('login-lockout-timer');
+            const bannerEl = document.getElementById('login-lockout-banner');
+            if (timerEl && submitBtn) {
+                let remaining = Number(timerEl.textContent || 0);
+                const interval = setInterval(() => {
+                    remaining -= 1;
+                    if (remaining <= 0) {
+                        clearInterval(interval);
+                        submitBtn.disabled = false;
+                        bannerEl?.classList.add('hidden');
+                    } else {
+                        timerEl.textContent = String(remaining);
+                    }
+                }, 1000);
+            }
+        })();
     </script>
 
 </body>

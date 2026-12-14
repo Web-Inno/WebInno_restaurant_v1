@@ -48,12 +48,12 @@ class GuestMenuTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $response = $this->actingAs($admin)->postJson('/tables', [
-            'name' => 'B2',
+            'name' => '2',
             'capacity' => 4,
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('name', 'B2')
+            ->assertJsonPath('name', '2')
             ->assertJsonPath('qr_code_url', route('tables.qr', $response->json('public_token')));
 
         $table = Table::where('public_token', $response->json('public_token'))->firstOrFail();

@@ -42,11 +42,13 @@ class NotificationsAndSettingsTest extends TestCase
         $menu = Menu::create(['name' => 'Mohinga', 'price' => 3000, 'is_available' => true]);
 
         // Place an MMQR order -> payment_review_needed (play_sound: true)
+        \Illuminate\Support\Facades\Storage::fake('public');
         $res = $this->postJson(route('orders.store'), [
             'table_token' => $table->public_token,
             'order_type' => 'dine_in',
             'payment_method' => 'mmqr',
             'payment_reference' => '900001',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof.png'),
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ])->assertCreated();
 
@@ -187,6 +189,7 @@ class NotificationsAndSettingsTest extends TestCase
         $this->assertDatabaseHas('admin_notifications', [
             'event_type' => 'low_stock',
             'title' => 'Low Stock · Cheesecake',
+            'play_sound' => 1,
         ]);
 
         // Saving Store Operations from /admin/settings/operations redirects back there
@@ -198,5 +201,75 @@ class NotificationsAndSettingsTest extends TestCase
                 'min_delivery_order' => 5000,
             ])
             ->assertRedirect(route('admin.settings.operations'));
+    }
+
+    public function test_per_category_notification_sounds_for_orders_reservations_and_low_stock(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $sounds = array_keys(\App\Models\UserNotificationPreference::availableSounds());
+        $this->assertGreaterThanOrEqual(3, count($sounds));
+
+        $orderDefault = $sounds[0];
+        $reservationDefault = $sounds[1];
+        $lowStockDefault = $sounds[2];
+
+        // Restaurant-wide defaults for each category
+        $this->actingAs($admin)
+            ->post(route('admin.settings.notifications.update'), [
+                'notification_sound_enabled' => '1',
+                'default_order_notification_sound' => $orderDefault,
+                'default_reservation_notification_sound' => $reservationDefault,
+                'default_low_stock_notification_sound' => $lowStockDefault,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.notifications.index'))
+            ->assertOk()
+            ->assertJsonPath('sound.categories.order.sound_key', $orderDefault)
+            ->assertJsonPath('sound.categories.reservation.sound_key', $reservationDefault)
+            ->assertJsonPath('sound.categories.low_stock.sound_key', $lowStockDefault);
+
+        // Staff personal override for reservations & low stock while keeping order on default
+        $this->actingAs($admin)
+            ->postJson(route('admin.notifications.preferences.update'), [
+                'sound_mode' => 'enabled',
+                'order_sound_key' => 'default',
+                'reservation_sound_key' => $lowStockDefault,
+                'low_stock_sound_key' => $orderDefault,
+                'volume' => 90,
+            ])
+            ->assertOk()
+            ->assertJsonPath('sound.categories.order.sound_key', $orderDefault)
+            ->assertJsonPath('sound.categories.reservation.sound_key', $lowStockDefault)
+            ->assertJsonPath('sound.categories.low_stock.sound_key', $orderDefault)
+            ->assertJsonPath('sound.volume', 90);
+    }
+
+    public function test_admin_can_clear_all_notifications_and_non_admin_is_forbidden(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $user = User::factory()->create(['role' => 'user']);
+
+        \App\Models\AdminNotification::create([
+            'event_type' => 'order_created',
+            'event_key' => 'clear-test-1',
+            'title' => 'New Order',
+            'body' => 'Order placed',
+            'url' => route('admin.orders'),
+            'play_sound' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->deleteJson(route('admin.notifications.clear'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->deleteJson(route('admin.notifications.clear'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('unread_count', 0);
+
+        $this->assertDatabaseCount('admin_notifications', 0);
     }
 }

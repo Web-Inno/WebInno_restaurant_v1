@@ -37,6 +37,7 @@ class OrderController extends Controller
         $filterOrderType = (string) $request->query('order_type', '');
         $filterPaymentStatus = (string) $request->query('payment_status', '');
         $filterStatus = (string) $request->query('status', '');
+        $sort = (string) $request->query('sort', '');
 
         $orders = Order::with(['table', 'session', 'deliveryArea', 'items.menu', 'paymentReviewer', 'cashCollector'])
             ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
@@ -52,7 +53,10 @@ class OrderController extends Controller
             ->when(in_array($filterOrderType, ['dine_in', 'delivery', 'pickup'], true), fn (Builder $query) => $query->where('order_type', $filterOrderType))
             ->when(in_array($filterPaymentStatus, ['pending', 'verified', 'rejected_refunded'], true), fn (Builder $query) => $query->where('payment_status', $filterPaymentStatus))
             ->when(in_array($filterStatus, ['pending', 'in_progress', 'out_for_delivery', 'completed', 'cancelled'], true), fn (Builder $query) => $query->where('status', $filterStatus))
-            ->latest()
+            ->when($sort === 'oldest', fn (Builder $query) => $query->orderBy('created_at')->orderBy('id'))
+            ->when($sort === 'total_desc', fn (Builder $query) => $query->orderByDesc('subtotal')->orderByDesc('id'))
+            ->when($sort === 'total_asc', fn (Builder $query) => $query->orderBy('subtotal')->orderByDesc('id'))
+            ->when(! in_array($sort, ['oldest', 'total_desc', 'total_asc'], true), fn (Builder $query) => $query->latest()->orderByDesc('id'))
             ->paginate(15)
             ->withQueryString();
         $resource = 'orders';
@@ -83,6 +87,15 @@ class OrderController extends Controller
                 'value' => $filterStatus,
                 'options' => ['pending' => 'Pending', 'in_progress' => 'In progress', 'out_for_delivery' => 'Out for delivery', 'completed' => 'Completed', 'cancelled' => 'Cancelled'],
             ],
+            'sort' => [
+                'label' => 'Sort: Latest',
+                'value' => in_array($sort, ['oldest', 'total_desc', 'total_asc'], true) ? $sort : '',
+                'options' => [
+                    'oldest' => 'Oldest First',
+                    'total_desc' => 'Highest Total',
+                    'total_asc' => 'Lowest Total',
+                ],
+            ],
         ];
 
         return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
@@ -104,7 +117,7 @@ class OrderController extends Controller
             'delivery_area_id' => ['nullable', 'integer'],
             'delivery_address' => ['nullable', 'string', 'max:500'],
             'payment_method' => ['nullable', 'in:mmqr,cash'],
-            'payment_reference' => ['nullable', 'string', 'min:6', 'max:120', 'regex:/^[0-9]+$/'],
+            'payment_reference' => ['nullable', 'string', 'digits:6'],
             'payment_proof' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_id' => ['required', 'exists:menus,id'],
@@ -112,8 +125,7 @@ class OrderController extends Controller
             'items.*.notes' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
-            'payment_reference.min' => 'Transaction ID must be at least 6 digits.',
-            'payment_reference.regex' => 'Transaction ID must contain numbers only.',
+            'payment_reference.digits' => 'Transaction ID must be the last 6 digits (numbers only).',
         ]);
 
         $orderType = ! empty($data['table_token'])
@@ -164,8 +176,11 @@ class OrderController extends Controller
             $errors['payment_method'] = ['Cash / Pay at Counter is only available for dine-in table orders.'];
         }
         if ($request->has('payment_method') && $paymentMethod === 'mmqr') {
-            if (! $request->hasFile('payment_proof') && blank($data['payment_reference'] ?? null)) {
-                $errors['payment_proof'] = ['Please upload your MMQR payment screenshot or enter the transaction reference ID.'];
+            if (blank($data['payment_reference'] ?? null)) {
+                $errors['payment_reference'] = ['Please enter the last 6 digits of your transaction ID.'];
+            }
+            if (! $request->hasFile('payment_proof')) {
+                $errors['payment_proof'] = ['Please upload your MMQR payment screenshot.'];
             }
         }
 
@@ -242,11 +257,7 @@ class OrderController extends Controller
                 $tableSession = null;
                 if ($table && $orderType === 'dine_in') {
                     $lockedTable = Table::where('id', $table->id)->lockForUpdate()->firstOrFail();
-                    $activeSession = TableSession::where('table_id', $lockedTable->id)
-                        ->where('status', 'active')
-                        ->lockForUpdate()
-                        ->latest('id')
-                        ->first();
+                    $activeSession = TableSession::activeForTable($lockedTable->id, true);
 
                     if ($activeSession) {
                         $providedCode = trim((string) ($data['session_join_code'] ?? ''));
@@ -263,6 +274,7 @@ class OrderController extends Controller
                             'status' => 'active',
                             'opened_at' => now(),
                         ]);
+                        $tableSession->tables()->sync([$lockedTable->id]);
                     }
                 }
 
@@ -400,7 +412,49 @@ class OrderController extends Controller
             'subtotal' => ['sometimes', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string'],
         ]);
-        $order->update($data);
+
+        try {
+            DB::transaction(function () use ($id, $data) {
+                $locked = Order::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+
+                $targetPaymentStatus = $data['payment_status'] ?? $locked->payment_status;
+                $targetStatus = $data['status'] ?? $locked->status;
+
+                if ($targetPaymentStatus === 'rejected_refunded' && ! array_key_exists('status', $data)) {
+                    $targetStatus = 'cancelled';
+                    $data['status'] = 'cancelled';
+                }
+
+                $advancingKitchen = in_array($targetStatus, ['in_progress', 'out_for_delivery', 'completed'], true);
+                if ($advancingKitchen && $targetPaymentStatus !== 'verified') {
+                    throw ValidationException::withMessages([
+                        'status' => 'Verify or collect payment before accepting or preparing this order.',
+                    ]);
+                }
+
+                if ($targetPaymentStatus === 'verified' && $locked->payment_status !== 'verified') {
+                    $data['payment_reviewed_at'] = $locked->payment_reviewed_at ?? now();
+                    $data['payment_reviewed_by'] = $locked->payment_reviewed_by ?? Auth::id();
+                    $data['rejection_reason'] = null;
+                } elseif ($targetPaymentStatus === 'rejected_refunded' && $locked->payment_status !== 'rejected_refunded') {
+                    $data['payment_reviewed_at'] = now();
+                    $data['payment_reviewed_by'] = Auth::id();
+                }
+
+                $wasCancelled = $locked->status === 'cancelled';
+                $locked->update($data);
+
+                if ($locked->stock_restored_at === null && ($targetStatus === 'cancelled' || $targetPaymentStatus === 'rejected_refunded')) {
+                    $this->restoreOrderStock($locked);
+                }
+
+                if (! $wasCancelled && $targetStatus === 'cancelled') {
+                    StaffNotificationService::notifyOrderCancelled($locked);
+                }
+            });
+        } catch (ValidationException $exception) {
+            return redirect()->back()->withInput()->withErrors($exception->errors());
+        }
 
         return redirect()->route('admin.orders')->with('success', 'Order updated successfully.');
     }
@@ -538,9 +592,33 @@ class OrderController extends Controller
      */
     public function destroy(int $id): RedirectResponse
     {
-        Order::findOrFail($id)->delete();
+        $order = Order::findOrFail($id);
+        if ($order->payment_proof_path) {
+            Storage::disk('public')->delete($order->payment_proof_path);
+            \App\Support\PublicStorageMirror::delete($order->payment_proof_path);
+        }
+        $order->delete();
 
         return redirect()->route('admin.orders')->with('success', 'Order deleted successfully.');
+    }
+
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $orders = Order::whereIn('id', $data['ids'])->get();
+        foreach ($orders as $order) {
+            if ($order->payment_proof_path) {
+                Storage::disk('public')->delete($order->payment_proof_path);
+                \App\Support\PublicStorageMirror::delete($order->payment_proof_path);
+            }
+            $order->delete();
+        }
+
+        return redirect()->route('admin.orders')->with('success', $orders->count().' order(s) deleted successfully.');
     }
 
     private function resourceForm(?Order $record): View

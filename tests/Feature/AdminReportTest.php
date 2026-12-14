@@ -54,7 +54,7 @@ class AdminReportTest extends TestCase
                 ->get(route('admin.reports', ['period' => $period, 'date' => $today]))
                 ->assertOk()
                 ->assertSee('Financial Reports')
-                ->assertSee('$30.00')
+                ->assertSee('30 MMK')
                 ->assertSee('Grilled Salmon')
                 ->assertSee('ORD-REP1001');
         }
@@ -84,7 +84,7 @@ class AdminReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('$24.00')
+            ->assertSee('24 MMK')
             ->assertSee('Spicy Ramen')
             ->assertSee('ORD-DASH1001')
             ->assertSee('Noodles');
@@ -110,5 +110,50 @@ class AdminReportTest extends TestCase
             ->get('/admin/menus/createfdf')
             ->assertNotFound()
             ->assertSee('Error 404');
+    }
+
+    public function test_dashboard_and_reports_include_reservation_analytics_and_deposits(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $table = \App\Models\Table::create([
+            'name' => '1',
+            'capacity' => 4,
+            'status' => 'available',
+            'is_active' => true,
+            'is_reservable' => true,
+        ]);
+
+        $start = now()->addHours(2);
+        \App\Models\Reservation::create([
+            'booking_reference' => 'RES-REP101',
+            'table_id' => $table->id,
+            'customer_name' => 'Aung Aung',
+            'customer_phone' => '09123456789',
+            'party_size' => 3,
+            'reservation_date' => $start->toDateString(),
+            'start_time' => $start,
+            'end_time' => $start->copy()->addMinutes(90),
+            'duration_minutes' => 90,
+            'buffer_minutes' => 15,
+            'status' => \App\Models\Reservation::STATUS_CONFIRMED,
+            'deposit_amount' => 15000,
+            'deposit_paid_amount' => 15000,
+            'deposit_status' => \App\Models\Reservation::DEPOSIT_PAID,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Reservations today')
+            ->assertSee('RES-REP101')
+            ->assertSee('15,000 MMK');
+
+        $this->actingAs($admin)
+            ->get(route('admin.reports', ['period' => 'daily', 'date' => $start->toDateString()]))
+            ->assertOk()
+            ->assertSee('Reservations &amp; Deposits in Period', false)
+            ->assertSee('RES-REP101')
+            ->assertSee('Aung Aung')
+            ->assertSee('15,000 MMK');
     }
 }

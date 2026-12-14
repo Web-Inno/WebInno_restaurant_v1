@@ -2,11 +2,11 @@
 
 @section('title', 'Analytics Dashboard')
 @section('page-title', 'Dashboard')
-@section('page-subtitle', 'Order and menu analytics')
+@section('page-subtitle', 'Order, reservation, and menu analytics')
 
 @section('content')
     {{-- Live KPI cards --}}
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <div class="admin-glass-card p-5">
             <p class="text-sm text-slate-500 dark:text-slate-400">Revenue today</p>
             <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ number_format($revenueToday, 0) }} MMK</p>
@@ -18,11 +18,16 @@
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Placed today</p>
         </div>
         <div class="admin-glass-card p-5">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Reservations today</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $reservationsToday }}</p>
+            <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">{{ $pendingReservationsCount }} awaiting review</p>
+        </div>
+        <div class="admin-glass-card p-5">
             <p class="text-sm text-slate-500 dark:text-slate-400">Occupied tables</p>
             <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $occupiedTables }} <span class="text-sm font-normal text-slate-400">/ {{ $totalTables }}</span></p>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Currently in use</p>
         </div>
-        <div class="admin-glass-card p-5">
+        <div class="admin-glass-card col-span-2 p-5 sm:col-span-1">
             <p class="text-sm text-slate-500 dark:text-slate-400">Menu items</p>
             <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ $menuItemsCount }}</p>
             <p class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">{{ $availableMenusCount }} available</p>
@@ -269,4 +274,81 @@
             </div>
         </section>
     </div>
+
+    {{-- Upcoming Reservations & Deposits --}}
+    <section class="admin-glass-card mt-5 p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Reservations &amp; Deposits</h2>
+                <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Upcoming table bookings, review queue, and net deposits collected.</p>
+            </div>
+            <a href="{{ route('admin.reservations.index') }}" class="text-xs font-semibold text-orange-600 hover:underline dark:text-orange-400">Manage reservations &rarr;</a>
+        </div>
+
+        <div class="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="admin-glass-subcard p-4">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Today's bookings</p>
+                <p class="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{{ $reservationsToday }}</p>
+            </div>
+            <div class="admin-glass-subcard p-4">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Awaiting review</p>
+                <p class="mt-1.5 text-2xl font-bold text-amber-600 dark:text-amber-400">{{ $pendingReservationsCount }}</p>
+            </div>
+            <div class="admin-glass-subcard p-4">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Confirmed upcoming</p>
+                <p class="mt-1.5 text-2xl font-bold text-emerald-600 dark:text-emerald-400">{{ $confirmedUpcomingReservationsCount }}</p>
+            </div>
+            <div class="admin-glass-subcard p-4">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Net deposits</p>
+                <p class="mt-1.5 text-2xl font-bold text-orange-600 dark:text-orange-400">{{ number_format($netDepositsCollected, 0) }} MMK</p>
+            </div>
+        </div>
+
+        @if ($upcomingReservations->isEmpty())
+            <p class="mt-5 text-sm text-slate-500 dark:text-slate-400">No upcoming active reservations right now.</p>
+        @else
+            <div class="mt-5 overflow-x-auto">
+                <table class="w-full min-w-[600px] text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-stone-200/70 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-stone-800 dark:text-slate-400">
+                            <th class="pb-2.5">Ref</th>
+                            <th class="pb-2.5">Guest</th>
+                            <th class="pb-2.5">Table &amp; Party</th>
+                            <th class="pb-2.5">Time Slot</th>
+                            <th class="pb-2.5">Deposit</th>
+                            <th class="pb-2.5 text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-200/60 dark:divide-stone-800/80">
+                        @foreach ($upcomingReservations as $res)
+                            <tr>
+                                <td class="py-3 font-semibold text-slate-900 dark:text-white">
+                                    <a href="{{ route('admin.reservations.show', $res) }}" class="hover:text-orange-600 hover:underline dark:hover:text-orange-400">
+                                        {{ $res->booking_reference }}
+                                    </a>
+                                </td>
+                                <td class="py-3 text-slate-700 dark:text-slate-200">{{ $res->customer_name }}</td>
+                                <td class="py-3 text-slate-600 dark:text-slate-300">{{ $res->tablesLabel() }} · {{ $res->party_size }} guests</td>
+                                <td class="py-3 text-slate-600 dark:text-slate-300">{{ $res->start_time->format('M j, g:i A') }}</td>
+                                <td class="py-3 text-slate-700 dark:text-slate-200">{{ number_format((float) $res->deposit_amount, 0) }} MMK</td>
+                                <td class="py-3 text-right">
+                                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $res->status === \App\Models\Reservation::STATUS_CONFIRMED ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : ($res->status === \App\Models\Reservation::STATUS_SEATED ? 'bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300') }}">
+                                        {{ $res->statusLabel() }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
+    <script>
+        window.rmSubscribeAdminReload?.([
+            { type: 'private', channel: 'admin.orders', events: ['.order.updated', '.order.created'] },
+            { type: 'private', channel: 'admin.reservations', events: ['.reservation.updated'] },
+            { type: 'public', channel: 'reservations.availability', events: ['.availability.changed'] },
+        ]);
+    </script>
 @endsection

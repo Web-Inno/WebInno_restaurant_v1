@@ -43,22 +43,9 @@
         <span>Loading...</span>
     </div>
 
-    @if (request()->routeIs('admin.home'))
-        {{-- Decorative background only on the admin home screen --}}
-        <div aria-hidden="true" class="admin-home-bg pointer-events-none fixed inset-0 z-0"></div>
-        <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[160px] overflow-hidden">
-            <svg class="absolute inset-x-0 bottom-0 h-full w-full" viewBox="0 0 1440 160" preserveAspectRatio="none" fill="none">
-                <path fill="rgba(139, 92, 246, 0.10)" d="M0 96c160-48 320-48 480 0s320 48 480 0 320-48 480 0v64H0Z" />
-                <path fill="rgba(59, 130, 246, 0.08)" d="M0 116c120-32 240-32 360 0s240 32 360 0 240-32 360 0 240 32 360 0v44H0Z" />
-                <path fill="rgba(249, 115, 22, 0.07)" d="M0 132c180-28 360-28 540 0s360 28 540 0 240-20 360 0v28H0Z" />
-            </svg>
-        </div>
-    @endif
-
     <!-- Main application container -->
     <div class="relative z-10 flex w-full min-h-screen">
-        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row {{ request()->routeIs('admin.home') ? 'bg-transparent' : '' }}">
-            @unless (request()->routeIs('admin.home'))
+        <div class="flex flex-col w-full min-h-screen overflow-hidden lg:flex-row">
                 <!-- Mobile sidebar overlay -->
                 <button id="sidebar-overlay" type="button"
                     class="fixed inset-0 z-40 hidden cursor-default bg-black/40 backdrop-blur-[1px] lg:hidden"
@@ -211,15 +198,6 @@
                 </nav>
 
                 <div class="border-t border-white/20 p-3 space-y-1 dark:border-stone-800/80">
-                    <a href="{{ route('admin.home') }}"
-                        title="Admin Home"
-                        class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-white/70 {{ request()->routeIs('admin.home') ? 'bg-white/95 text-orange-600 shadow-md dark:bg-orange-500/90 dark:text-white' : 'text-white/90 hover:bg-white/15 hover:text-white dark:text-stone-300 dark:hover:bg-stone-800/80 dark:hover:text-white' }}">
-                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="m3 10 9-7 9 7" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 9v12h14V9M9 21v-7h6v7" />
-                        </svg>
-                        <span class="sidebar-label truncate">Admin Home</span>
-                    </a>
                     <a href="{{ route('home') }}"
                         title="Client Menu Site"
                         class="sidebar-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs font-medium text-white/75 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/70 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white">
@@ -230,18 +208,16 @@
                     </a>
                 </div>
                 </aside>
-            @endunless
 
             <!-- Main content -->
-            <main id="admin-main" class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out lg:h-screen lg:overflow-y-auto {{ request()->routeIs('admin.home') ? '' : 'lg:ml-[224px]' }}">
+            <main id="admin-main" class="flex min-w-0 flex-1 flex-col transition-all duration-300 ease-in-out lg:h-screen lg:overflow-y-auto lg:ml-[224px]">
 
                 <!-- Top navbar -->
                 <header
                     class="relative z-40 mx-4 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-orange-200/60 bg-white/70 px-4 py-4 shadow-lg shadow-orange-500/5 backdrop-blur-xl dark:border-orange-500/20 dark:bg-stone-900/70 sm:mx-8 sm:px-6">
 
                     <!-- Hamburger and page heading -->
-                    <div class="flex items-center min-w-0 gap-3 {{ request()->routeIs('admin.home') ? 'absolute left-1/2 top-1/2 w-max -translate-x-1/2 -translate-y-1/2 justify-center text-center' : '' }}">
-                        @unless (request()->routeIs('admin.home'))
+                    <div class="flex items-center min-w-0 gap-3">
                             <button id="sidebar-toggle" type="button"
                                 class="flex items-center justify-center text-stone-700 transition rounded-lg h-9 w-9 shrink-0 hover:bg-stone-200/60 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:text-stone-200 dark:hover:bg-stone-800 lg:hidden"
                                 aria-label="Open sidebar" aria-expanded="false" aria-controls="admin-sidebar">
@@ -259,13 +235,12 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                                 </svg>
                             </button>
-                        @endunless
 
                         <div class="min-w-0">
-                            <h1 class="{{ request()->routeIs('admin.home') ? 'font-display text-2xl font-semibold tracking-[0.04em] text-stone-800 dark:text-stone-100 sm:text-3xl' : 'text-xl font-bold truncate text-stone-800 dark:text-stone-100 sm:text-2xl' }}">
+                            <h1 class="text-xl font-bold truncate text-stone-800 dark:text-stone-100 sm:text-2xl">
                                 @yield('page-title', 'Dashboard')
                             </h1>
-                            @php($pageSubtitle = trim($__env->yieldContent('page-subtitle', request()->routeIs('admin.home') ? '' : 'Welcome back')))
+                            @php($pageSubtitle = trim($__env->yieldContent('page-subtitle', 'Welcome back')))
                             @if ($pageSubtitle !== '')
                                 <p class="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400 sm:text-sm">
                                     {{ $pageSubtitle }}
@@ -279,6 +254,7 @@
                         <div class="relative" id="admin-notifications-root"
                             data-fetch-url="{{ route('admin.notifications.index') }}"
                             data-read-all-url="{{ route('admin.notifications.read-all') }}"
+                            data-clear-url="{{ route('admin.notifications.clear') }}"
                             data-read-url-template="{{ route('admin.notifications.read', ['id' => '__ID__']) }}">
                             <button
                                 type="button"
@@ -297,7 +273,7 @@
 
                             <div
                                 id="admin-notif-panel"
-                                class="hidden fixed inset-x-4 top-20 z-50 rounded-2xl border border-orange-200/80 bg-white/95 p-3 shadow-2xl backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80"
+                                class="hidden fixed inset-x-4 top-20 z-50 rounded-2xl border border-orange-200/80 bg-white/95 p-3 shadow-2xl backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96"
                             >
                                 <div class="flex items-center justify-between border-b border-stone-200/80 pb-2.5 dark:border-stone-800">
                                     <div>
@@ -315,6 +291,9 @@
                                         </button>
                                         <button type="button" id="admin-notif-mark-all" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-orange-600 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-500/15">
                                             Mark all read
+                                        </button>
+                                        <button type="button" id="admin-notif-clear" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15">
+                                            Clear
                                         </button>
                                     </div>
                                 </div>
@@ -604,20 +583,48 @@
             const badge = document.getElementById('admin-notif-badge');
             const listEl = document.getElementById('admin-notif-list');
             const markAllBtn = document.getElementById('admin-notif-mark-all');
+            const clearBtn = document.getElementById('admin-notif-clear');
             const testSoundBtn = document.getElementById('admin-notif-test-sound');
             const audioStatusEl = document.getElementById('admin-notif-audio-status');
             const wsStatusEl = document.getElementById('admin-notif-ws-status');
 
             const fetchUrl = root.dataset.fetchUrl;
             const readAllUrl = root.dataset.readAllUrl;
+            const clearUrl = root.dataset.clearUrl;
             const readUrlTemplate = root.dataset.readUrlTemplate;
             const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-            const seenIds = new Set();
+            const SEEN_IDS_STORAGE_KEY = 'rm_admin_seen_notif_ids';
+            const loadStoredSeenIds = () => {
+                try {
+                    const raw = window.sessionStorage.getItem(SEEN_IDS_STORAGE_KEY);
+                    if (!raw) return null;
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed.map(Number).filter(Boolean) : null;
+                } catch {
+                    return null;
+                }
+            };
+            const storedSeenIds = loadStoredSeenIds();
+            const seenIds = new Set(storedSeenIds || []);
             const seenEventKeys = new Set();
+            let hasLoadedOnce = storedSeenIds !== null;
+            let activeAudioCount = 0;
+            const persistSeenIds = () => {
+                try {
+                    window.sessionStorage.setItem(SEEN_IDS_STORAGE_KEY, JSON.stringify([...seenIds].slice(-100)));
+                } catch {}
+            };
             let cachedItems = [];
             let unreadCount = 0;
-            let currentSound = { sound_enabled: true, sound_url: '', volume: 80 };
+            let currentSound = { sound_enabled: true, sound_url: '', volume: 80, categories: {} };
+
+            const categoryForEventType = (eventType) => {
+                const type = String(eventType || '').toLowerCase();
+                if (type === 'reservation_pending' || type.startsWith('reservation_')) return 'reservation';
+                if (type === 'low_stock' || type === 'out_of_stock') return 'low_stock';
+                return 'order';
+            };
 
             const escapeHtml = (str) => String(str ?? '')
                 .replace(/&/g, '&amp;')
@@ -636,23 +643,46 @@
                 wsStatusEl.className = styles[tone] || styles.neutral;
             };
 
-            const playAlertSound = async (isManualTest = false) => {
-                if (!currentSound.sound_url) return;
-                if (!isManualTest && !currentSound.sound_enabled) return;
+            const playAlertSound = (isManualTest = false, category = 'order') => new Promise((resolve) => {
+                const soundUrl = currentSound.categories?.[category]?.sound_url || currentSound.sound_url;
+                if (!soundUrl) return resolve(false);
+                if (!isManualTest && !currentSound.sound_enabled) return resolve(false);
 
-                try {
-                    const audio = new Audio(currentSound.sound_url);
-                    audio.volume = Math.max(0, Math.min(1, Number(currentSound.volume ?? 80) / 100));
-                    await audio.play();
+                const audio = new Audio(soundUrl);
+                audio.volume = Math.max(0, Math.min(1, Number(currentSound.volume ?? 80) / 100));
+
+                let settled = false;
+                activeAudioCount += 1;
+                const finish = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    activeAudioCount = Math.max(0, activeAudioCount - 1);
+                    resolve(ok);
+                };
+
+                audio.addEventListener('ended', () => finish(true), { once: true });
+                audio.addEventListener('error', () => finish(false), { once: true });
+                setTimeout(() => finish(true), 2500);
+
+                audio.play().then(() => {
                     if (audioStatusEl) {
                         audioStatusEl.textContent = isManualTest ? 'Sound unlocked & ready' : '';
                         audioStatusEl.className = 'text-[11px] text-emerald-600 dark:text-emerald-400';
                     }
-                } catch (err) {
+                }).catch(() => {
                     if (audioStatusEl) {
                         audioStatusEl.textContent = 'Sound blocked by browser — click Test Sound to enable';
                         audioStatusEl.className = 'text-[11px] font-medium text-amber-600 dark:text-amber-400';
                     }
+                    finish(false);
+                });
+            });
+
+            const playQueuedCategories = async (categories) => {
+                const unique = [...new Set(categories)];
+                for (const category of unique) {
+                    const played = await playAlertSound(false, category);
+                    if (!played) break;
                 }
             };
 
@@ -735,9 +765,18 @@
                     if (data.sound) currentSound = data.sound;
 
                     const items = Array.isArray(data.items) ? data.items : [];
+                    const newPlayableCategories = [];
                     items.forEach((it) => {
-                        if (it.id) seenIds.add(Number(it.id));
+                        const nid = Number(it.id || 0);
+                        if (nid && !seenIds.has(nid)) {
+                            seenIds.add(nid);
+                            if (hasLoadedOnce && it.play_sound && !it.is_read) {
+                                newPlayableCategories.push(categoryForEventType(it.event_type));
+                            }
+                        }
                     });
+                    hasLoadedOnce = true;
+                    persistSeenIds();
                     cachedItems = items;
                     unreadCount = Number(data.unread_count || 0);
 
@@ -746,6 +785,10 @@
                     }
 
                     renderNotifications();
+
+                    if (newPlayableCategories.length > 0) {
+                        playQueuedCategories(newPlayableCategories);
+                    }
                 } catch {}
             };
 
@@ -755,12 +798,16 @@
                 if ((nid && seenIds.has(nid)) || (eKey && seenEventKeys.has(eKey))) {
                     return;
                 }
-                if (nid) seenIds.add(nid);
+                if (nid) {
+                    seenIds.add(nid);
+                    persistSeenIds();
+                }
                 if (eKey) seenEventKeys.add(eKey);
 
                 cachedItems.unshift({
                     id: nid,
                     order_id: payload.order_id,
+                    event_type: payload.event_type || 'order_created',
                     title: payload.title,
                     body: payload.body,
                     url: payload.url,
@@ -774,7 +821,7 @@
                 showOrderToast(payload);
 
                 if (payload.play_sound) {
-                    playAlertSound(false);
+                    playAlertSound(false, categoryForEventType(payload.event_type));
                 }
             };
 
@@ -814,31 +861,103 @@
                 loadPersistedNotifications();
             });
 
-            testSoundBtn?.addEventListener('click', () => playAlertSound(true));
+            clearBtn?.addEventListener('click', async () => {
+                if (!clearUrl) return;
+                const res = await fetch(clearUrl, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                }).catch(() => null);
+                if (res && res.ok) {
+                    cachedItems = [];
+                    unreadCount = 0;
+                    seenIds.clear();
+                    persistSeenIds();
+                    seenEventKeys.clear();
+                    renderNotifications();
+                }
+            });
+
+            testSoundBtn?.addEventListener('click', () => playAlertSound(true, 'order'));
 
             loadPersistedNotifications();
+            setInterval(loadPersistedNotifications, 5000);
 
-            if (window.Echo) {
-                const pusherConn = window.Echo.connector?.pusher?.connection;
-                let hasConnectedOnce = false;
-                if (pusherConn) {
-                    pusherConn.bind('connected', () => {
-                        setWsStatus('Live', 'live');
-                        if (hasConnectedOnce) {
-                            loadPersistedNotifications();
+            const initEcho = () => {
+                if (window.Echo) {
+                    const pusherConn = window.Echo.connector?.pusher?.connection;
+                    let hasConnectedOnce = false;
+                    if (pusherConn) {
+                        if (pusherConn.state === 'connected') {
+                            setWsStatus('Live', 'live');
+                            hasConnectedOnce = true;
                         }
-                        hasConnectedOnce = true;
-                    });
-                    pusherConn.bind('connecting', () => setWsStatus('Reconnecting...', 'warn'));
-                    pusherConn.bind('unavailable', () => setWsStatus('Offline', 'warn'));
-                    pusherConn.bind('disconnected', () => setWsStatus('Offline', 'warn'));
-                }
+                        pusherConn.bind('connected', () => {
+                            setWsStatus('Live', 'live');
+                            if (hasConnectedOnce) {
+                                loadPersistedNotifications();
+                            }
+                            hasConnectedOnce = true;
+                        });
+                        pusherConn.bind('connecting', () => setWsStatus('Reconnecting...', 'warn'));
+                        pusherConn.bind('unavailable', () => setWsStatus('Offline', 'warn'));
+                        pusherConn.bind('disconnected', () => setWsStatus('Offline', 'warn'));
+                    }
 
-                window.Echo.private('admin.orders')
-                    .listen('.order.created', handleIncomingOrderBroadcast);
+                    window.Echo.private('admin.orders')
+                        .listen('.order.created', handleIncomingOrderBroadcast);
+                } else {
+                    setWsStatus('WS Not Configured', 'neutral');
+                }
+            };
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initEcho);
             } else {
-                setWsStatus('WS Not Configured', 'neutral');
+                initEcho();
             }
+
+            window.rmSubscribeAdminReload = (subscriptions) => {
+                let timer = null;
+                let waitStart = 0;
+                const tryReload = () => {
+                    const activeTag = document.activeElement?.tagName;
+                    const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+                    const hasOpenDialog = Boolean(document.querySelector('[role="dialog"]:not(.hidden)'));
+                    if (isTyping || hasOpenDialog) return;
+                    if (activeAudioCount > 0 && Date.now() - waitStart < 3000) {
+                        timer = setTimeout(tryReload, 250);
+                        return;
+                    }
+                    window.location.reload();
+                };
+                const scheduleReload = () => {
+                    if (timer) clearTimeout(timer);
+                    waitStart = Date.now();
+                    timer = setTimeout(tryReload, 500);
+                };
+
+                const attach = () => {
+                    if (!window.Echo || !Array.isArray(subscriptions)) return;
+                    subscriptions.forEach((sub) => {
+                        const ch = sub.type === 'private'
+                            ? window.Echo.private(sub.channel)
+                            : window.Echo.channel(sub.channel);
+                        (sub.events || []).forEach((ev) => ch.listen(ev, scheduleReload));
+                    });
+                    const conn = window.Echo.connector?.pusher?.connection;
+                    let connectedBefore = conn?.state === 'connected';
+                    conn?.bind('connected', () => {
+                        if (connectedBefore) scheduleReload();
+                        connectedBefore = true;
+                    });
+                };
+
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', attach);
+                } else {
+                    attach();
+                }
+            };
         })();
     </script>
 

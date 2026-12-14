@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Reservation;
+use App\Models\Setting;
 use App\Models\Table;
 use App\Models\TableBlock;
 use Carbon\Carbon;
@@ -37,7 +38,7 @@ class ReservationService
     }
 
     /**
-     * Generate selectable 30-minute reservation time slots for a given date.
+     * Generate selectable reservation time slots for a given date from admin settings.
      *
      * @return array<int, array{value: string, label: string}>
      */
@@ -49,10 +50,18 @@ class ReservationService
             return [];
         }
 
+        [$openHour, $openMin] = array_map('intval', explode(':', Setting::reservationOpenTime()));
+        [$closeHour, $closeMin] = array_map('intval', explode(':', Setting::reservationCloseTime()));
+        $interval = Setting::reservationSlotIntervalMinutes();
+
         $now = now();
         $slots = [];
-        $cursor = $parsedDate->copy()->setTime(10, 0);
-        $lastSlot = $parsedDate->copy()->setTime(21, 0);
+        $cursor = $parsedDate->copy()->setTime($openHour, $openMin);
+        $lastSlot = $parsedDate->copy()->setTime($closeHour, $closeMin);
+
+        if ($lastSlot->lt($cursor)) {
+            return [];
+        }
 
         while ($cursor->lte($lastSlot)) {
             if ($cursor->gt($now)) {
@@ -61,14 +70,16 @@ class ReservationService
                     'label' => $cursor->format('g:i A'),
                 ];
             }
-            $cursor->addMinutes(30);
+            $cursor->addMinutes($interval);
         }
 
         return $slots;
     }
 
     /**
-     * Return all tables suitable for party size and free for [startTime, startTime + duration + buffer].
+     * Return tables available for the party size and [startTime, startTime + duration + buffer].
+     * When at least one free table seats the whole party, returns those single-fit tables;
+     * otherwise returns all free tables if their combined capacity can seat the party.
      */
     public function availableTables(
         int $partySize,
@@ -79,22 +90,34 @@ class ReservationService
     ): Collection {
         $this->expireStaleHolds();
 
-        $tables = Table::query()
-            ->where('capacity', '>=', $partySize)
+        $allFreeTables = Table::query()
             ->where('is_active', true)
             ->where('is_reservable', true)
             ->where('status', '!=', 'inactive')
-            ->orderBy('capacity')
-            ->orderByRaw('CAST(name AS UNSIGNED), name')
-            ->get();
+            ->get()
+            ->sortBy(fn (Table $table) => [is_numeric($table->name) ? 0 : 1, (int) $table->name, $table->name])
+            ->filter(fn (Table $table) => $this->isTableAvailable(
+                $table,
+                $startTime,
+                $durationMinutes,
+                $bufferMinutes,
+                $excludeReservationId
+            ))
+            ->values();
 
-        return $tables->filter(fn (Table $table) => $this->isTableAvailable(
-            $table,
-            $startTime,
-            $durationMinutes,
-            $bufferMinutes,
-            $excludeReservationId
-        ))->values();
+        $singleFit = $allFreeTables->filter(fn (Table $t) => $t->capacity >= $partySize)->values();
+        $smallerTables = $allFreeTables->filter(fn (Table $t) => $t->capacity < $partySize)->values();
+        $canCombineSmaller = (int) $smallerTables->sum('capacity') >= $partySize;
+
+        if ($singleFit->isNotEmpty()) {
+            return $canCombineSmaller ? $allFreeTables : $singleFit;
+        }
+
+        if ($canCombineSmaller) {
+            return $allFreeTables;
+        }
+
+        return collect();
     }
 
     /**
@@ -125,7 +148,10 @@ class ReservationService
         }
 
         $blockingReservations = Reservation::query()
-            ->where('table_id', $table->id)
+            ->where(function ($q) use ($table) {
+                $q->where('table_id', $table->id)
+                    ->orWhereHas('tables', fn ($tq) => $tq->where('tables.id', $table->id));
+            })
             ->whereIn('status', Reservation::BLOCKING_STATUSES)
             ->when($excludeReservationId !== null, fn ($q) => $q->where('id', '!=', $excludeReservationId))
             ->where(function ($q) {

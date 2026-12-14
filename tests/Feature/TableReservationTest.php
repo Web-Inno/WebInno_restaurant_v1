@@ -107,7 +107,7 @@ class TableReservationTest extends TestCase
         $reservation = Reservation::firstOrFail();
         $response->assertRedirect(route('reservations.show', $reservation->access_token));
         $this->assertSame(Reservation::STATUS_PENDING_REVIEW, $reservation->status);
-        $this->assertSame(Reservation::DEPOSIT_PENDING_REVIEW, $reservation->deposit_status);
+        $this->assertSame(Reservation::DEPOSIT_UNPAID, $reservation->deposit_status);
 
         // Simultaneous/overlapping booking on same table is rejected
         $this->post(route('reservations.store'), [
@@ -501,5 +501,658 @@ class TableReservationTest extends TestCase
             ->delete(route('admin.reservations.destroy', $res))
             ->assertRedirect(route('admin.reservations.index'));
         $this->assertDatabaseMissing('reservations', ['id' => $res->id]);
+    }
+
+    public function test_reserve_page_shows_empty_state_when_no_reservable_tables_or_deposit_rules_exist(): void
+    {
+        ReservationDepositRule::query()->delete();
+        Table::query()->delete();
+
+        $this->get(route('reservations.create'))
+            ->assertOk()
+            ->assertSee('No reservable tables are available right now.')
+            ->assertDontSee('Request Reservation Hold');
+
+        Table::create([
+            'name' => '1',
+            'capacity' => 4,
+            'status' => 'available',
+            'is_active' => true,
+            'is_reservable' => true,
+        ]);
+
+        $this->get(route('reservations.create'))
+            ->assertOk()
+            ->assertSee('Deposit rules are not configured yet.')
+            ->assertDontSee('Request Reservation Hold');
+    }
+
+    public function test_duration_range_party_size_rules_and_centralized_deposit_service(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $table = Table::create([
+            'name' => '10',
+            'capacity' => 12,
+            'status' => 'available',
+            'is_active' => true,
+            'is_reservable' => true,
+        ]);
+        // Legacy table-level deposit and legacy settings must be completely ignored
+        \Illuminate\Support\Facades\DB::table('tables')->where('id', $table->id)->update(['deposit_amount' => 99999]);
+        Setting::setValue(Setting::RESERVATION_DEPOSIT_MODE_KEY, 'per_table');
+        Setting::setValue(Setting::RESERVATION_DEPOSIT_AMOUNT_KEY, '77777');
+
+        // 1-2 guests, 1-2 hours (60-120 min) -> 5,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '1-2 Guests (1-2h)',
+            'min_party_size' => 1,
+            'max_party_size' => 2,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 5000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // 3-4 guests, 1-2 hours -> 10,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '3-4 Guests (1-2h)',
+            'min_party_size' => 3,
+            'max_party_size' => 4,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 10000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // 5-8 guests, 1-2 hours -> 20,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '5-8 Guests (1-2h)',
+            'min_party_size' => 5,
+            'max_party_size' => 8,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 20000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // 9-12 guests, 1-2 hours -> 30,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '9-12 Guests (1-2h)',
+            'min_party_size' => 9,
+            'max_party_size' => 12,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 30000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // 1-4 guests, 3-4 hours (180-240 min) -> 18,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '1-4 Guests (3-4h)',
+            'min_party_size' => 1,
+            'max_party_size' => 4,
+            'min_duration_minutes' => 180,
+            'max_duration_minutes' => 240,
+            'deposit_amount' => 18000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // 5-8 guests, 3-4 hours -> 35,000 MMK
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'label' => '5-8 Guests (3-4h)',
+            'min_party_size' => 5,
+            'max_party_size' => 8,
+            'min_duration_minutes' => 180,
+            'max_duration_minutes' => 240,
+            'deposit_amount' => 35000,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        // Overlapping duration range + party size is rejected
+        $this->actingAs($admin)->post(route('admin.settings.reservations.rules.store'), [
+            'min_party_size' => 2,
+            'max_party_size' => 3,
+            'min_duration_minutes' => 90,
+            'max_duration_minutes' => 150,
+            'deposit_amount' => 12000,
+            'is_active' => '1',
+        ])->assertSessionHasErrors('min_party_size');
+
+        // Verify centralized service matches across durations and rejects unmatched
+        $service = app(\App\Services\ReservationDepositService::class);
+        $this->assertSame(5000.0, $service->calculateDeposit(2, 90)['deposit_amount']);
+        $this->assertSame(10000.0, $service->calculateDeposit(4, 120)['deposit_amount']);
+        $this->assertSame(20000.0, $service->calculateDeposit(6, 60)['deposit_amount']);
+        $this->assertSame(30000.0, $service->calculateDeposit(10, 90)['deposit_amount']);
+        $this->assertSame(18000.0, $service->calculateDeposit(3, 180)['deposit_amount']);
+        $this->assertSame(35000.0, $service->calculateDeposit(7, 240)['deposit_amount']);
+        $this->assertFalse($service->calculateDeposit(6, 150)['matched']);
+
+        // Store booking without payment evidence -> DEPOSIT_UNPAID, cannot accept until verified
+        $date = now()->addDays(3)->toDateString();
+        $this->post(route('reservations.store'), [
+            'party_size' => 6,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'table_id' => $table->id,
+            'customer_name' => 'Kyaw Kyaw',
+            'customer_phone' => '09111222333',
+            'deposit_amount' => 1, // tampered browser field ignored
+        ])->assertRedirect();
+
+        $res = Reservation::where('customer_name', 'Kyaw Kyaw')->firstOrFail();
+        $this->assertSame('20000.00', $res->deposit_amount);
+        $this->assertSame(Reservation::DEPOSIT_UNPAID, $res->deposit_status);
+
+        $this->actingAs($admin)
+            ->post(route('admin.reservations.accept', $res))
+            ->assertSessionHasErrors('accept');
+
+        // Customer submits payment reference + screenshot -> pending_review -> admin verifies -> partial refund flow
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->post(route('reservations.deposit', $res->access_token), [
+            'payment_reference' => '654321',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof.png'),
+        ])->assertRedirect();
+        $this->assertSame(Reservation::DEPOSIT_PENDING_REVIEW, $res->fresh()->deposit_status);
+
+        $this->actingAs($admin)
+            ->post(route('admin.reservations.accept', $res))
+            ->assertRedirect(route('admin.reservations.show', $res));
+
+        $res->refresh();
+        $this->assertSame(Reservation::STATUS_CONFIRMED, $res->status);
+        $this->assertSame(Reservation::DEPOSIT_PAID, $res->deposit_status);
+        $this->assertSame('20000.00', $res->deposit_paid_amount);
+        $this->assertNotNull($res->deposit_payment_verified_at);
+
+        // Rule deletion preserves existing reservation snapshot
+        $ruleId = $res->deposit_rule_id;
+        ReservationDepositRule::where('id', $ruleId)->delete();
+        $res->refresh();
+        $this->assertNull($res->deposit_rule_id);
+        $this->assertSame('20000.00', $res->deposit_amount);
+        $this->assertSame('5-8 Guests (1-2h)', $res->deposit_rule_label);
+
+        // Reject & record partial refund
+        $this->actingAs($admin)->post(route('admin.reservations.reject', $res), [
+            'rejection_reason' => 'Kitchen maintenance',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('admin.reservations.refund', $res), [
+            'deposit_refunded_amount' => 15000,
+            'refund_notes' => 'Partial refund after admin fee',
+        ])->assertRedirect();
+
+        $res->refresh();
+        $this->assertSame(Reservation::DEPOSIT_PARTIALLY_REFUNDED, $res->deposit_status);
+        $this->assertSame('15000.00', $res->deposit_refunded_amount);
+        $this->assertSame('Partial refund after admin fee', $res->refund_notes);
+    }
+
+    public function test_zero_deposit_rule_sets_not_required_and_confirms_without_evidence(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $table = Table::create([
+            'name' => '11',
+            'capacity' => 4,
+            'status' => 'available',
+            'is_active' => true,
+            'is_reservable' => true,
+        ]);
+
+        ReservationDepositRule::create([
+            'label' => 'Free Weekday Hold',
+            'min_party_size' => 1,
+            'max_party_size' => 4,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 0,
+            'is_active' => true,
+        ]);
+
+        $date = now()->addDays(2)->toDateString();
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '12:00',
+            'table_id' => $table->id,
+            'customer_name' => 'Su Su',
+            'customer_phone' => '09444555666',
+        ])->assertRedirect();
+
+        $res = Reservation::where('customer_name', 'Su Su')->firstOrFail();
+        $this->assertSame('0.00', $res->deposit_amount);
+        $this->assertSame(Reservation::DEPOSIT_NOT_REQUIRED, $res->deposit_status);
+
+        $this->actingAs($admin)
+            ->post(route('admin.reservations.accept', $res))
+            ->assertRedirect(route('admin.reservations.show', $res));
+
+        $this->assertSame(Reservation::STATUS_CONFIRMED, $res->fresh()->status);
+        $this->assertSame(Reservation::DEPOSIT_NOT_REQUIRED, $res->fresh()->deposit_status);
+    }
+
+    public function test_coverage_gap_warning_and_optional_fallback_deposit(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $table = Table::create([
+            'name' => '12',
+            'capacity' => 8,
+            'status' => 'available',
+            'is_active' => true,
+            'is_reservable' => true,
+        ]);
+
+        ReservationDepositRule::create([
+            'label' => '1-4 Guests',
+            'min_party_size' => 1,
+            'max_party_size' => 4,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 10000,
+            'is_active' => true,
+        ]);
+
+        // Admin sees coverage gap for 5-8 guests
+        $this->actingAs($admin)
+            ->get(route('admin.settings.reservations'))
+            ->assertOk()
+            ->assertSee('5–8 guests');
+
+        // Enable fallback deposit -> uncovered party size 5 uses fallback, while covered size 2 still uses specific rule
+        $this->actingAs($admin)->post(route('admin.settings.reservations.update'), [
+            'reservation_enabled' => '1',
+            'reservation_duration_minutes' => 90,
+            'reservation_buffer_minutes' => 15,
+            'reservation_open_time' => '10:00',
+            'reservation_close_time' => '21:00',
+            'reservation_slot_interval_minutes' => 30,
+            'reservation_hold_expiry_minutes' => 30,
+            'reservation_deposit_bill_policy' => 'deduct_from_final_bill',
+            'reservation_cancellation_policy' => 'Standard policy.',
+            'reservation_fallback_deposit_enabled' => '1',
+            'reservation_fallback_deposit_amount' => 25000,
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        $service = app(\App\Services\ReservationDepositService::class);
+        $this->assertSame(10000.0, $service->calculateDeposit(2, 90)['deposit_amount']);
+        $fallbackResult = $service->calculateDeposit(5, 90);
+        $this->assertTrue($fallbackResult['matched']);
+        $this->assertSame('fallback', $fallbackResult['status']);
+        $this->assertSame(25000.0, $fallbackResult['deposit_amount']);
+
+        $date = now()->addDays(3)->toDateString();
+        $this->post(route('reservations.store'), [
+            'party_size' => 5,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'table_id' => $table->id,
+            'customer_name' => 'Fallback Guest',
+            'customer_phone' => '09555666777',
+        ])->assertRedirect();
+
+        $res = Reservation::where('customer_name', 'Fallback Guest')->firstOrFail();
+        $this->assertNull($res->deposit_rule_id);
+        $this->assertSame('Default Fallback Deposit', $res->deposit_rule_label);
+        $this->assertSame('25000.00', $res->deposit_amount);
+    }
+
+    public function test_admin_can_configure_reservation_open_close_times_and_slot_interval(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Invalid close time before open time is rejected
+        $this->actingAs($admin)->post(route('admin.settings.reservations.update'), [
+            'reservation_enabled' => '1',
+            'reservation_duration_minutes' => 90,
+            'reservation_buffer_minutes' => 15,
+            'reservation_open_time' => '18:00',
+            'reservation_close_time' => '12:00',
+            'reservation_slot_interval_minutes' => 60,
+            'reservation_hold_expiry_minutes' => 30,
+            'reservation_deposit_bill_policy' => 'deduct_from_final_bill',
+            'reservation_cancellation_policy' => 'Standard policy.',
+        ])->assertSessionHasErrors('reservation_close_time');
+
+        // Valid custom schedule: 11:00 to 15:00 every 60 minutes -> 5 slots
+        $this->actingAs($admin)->post(route('admin.settings.reservations.update'), [
+            'reservation_enabled' => '1',
+            'reservation_duration_minutes' => 90,
+            'reservation_buffer_minutes' => 15,
+            'reservation_open_time' => '11:00',
+            'reservation_close_time' => '15:00',
+            'reservation_slot_interval_minutes' => 60,
+            'reservation_hold_expiry_minutes' => 30,
+            'reservation_deposit_bill_policy' => 'deduct_from_final_bill',
+            'reservation_cancellation_policy' => 'Standard policy.',
+        ])->assertRedirect(route('admin.settings.reservations'));
+
+        $service = app(\App\Services\ReservationService::class);
+        $slots = $service->timeSlotsForDate(now()->addDays(2)->toDateString());
+        $this->assertSame(['11:00', '12:00', '13:00', '14:00', '15:00'], array_column($slots, 'value'));
+    }
+
+    public function test_customer_can_combine_multiple_tables_for_large_party_and_checkin_occupies_all_tables(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $t1 = Table::create(['name' => '1', 'capacity' => 4, 'status' => 'available', 'is_active' => true, 'is_reservable' => true]);
+        $t2 = Table::create(['name' => '2', 'capacity' => 4, 'status' => 'available', 'is_active' => true, 'is_reservable' => true]);
+        $t3 = Table::create(['name' => '3', 'capacity' => 4, 'status' => 'available', 'is_active' => true, 'is_reservable' => true]);
+        $t4 = Table::create(['name' => '4', 'capacity' => 4, 'status' => 'available', 'is_active' => true, 'is_reservable' => true]);
+
+        ReservationDepositRule::create([
+            'label' => 'Small Group 90m',
+            'min_party_size' => 1,
+            'max_party_size' => 4,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 10000,
+            'is_active' => true,
+        ]);
+
+        ReservationDepositRule::create([
+            'label' => 'Large Group 90m',
+            'min_party_size' => 5,
+            'max_party_size' => 20,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 120,
+            'deposit_amount' => 30000,
+            'is_active' => true,
+        ]);
+
+        $date = now()->addDays(2)->toDateString();
+
+        // Availability enters multi_table_required mode when no single table seats 10
+        $this->getJson(route('reservations.availability', [
+            'party_size' => 10,
+            'date' => $date,
+            'time_slot' => '18:00',
+            'duration_minutes' => 90,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('multi_table_required', true)
+            ->assertJsonCount(4, 'tables');
+
+        // Too few seats (8 < 10) -> rejected
+        $this->post(route('reservations.store'), [
+            'party_size' => 10,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'table_ids' => [$t1->id, $t2->id],
+            'customer_name' => 'Big Group',
+            'customer_phone' => '09123123123',
+            'payment_reference' => '112233',
+        ])->assertSessionHasErrors('table_ids');
+
+        // Unnecessary extra table (16 seats when 3 tables = 12 already fit 10) -> rejected
+        $this->post(route('reservations.store'), [
+            'party_size' => 10,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'table_ids' => [$t1->id, $t2->id, $t3->id, $t4->id],
+            'customer_name' => 'Big Group',
+            'customer_phone' => '09123123123',
+            'payment_reference' => '112233',
+        ])->assertSessionHasErrors('table_ids');
+
+        // Exact 3 tables (12 >= 10) -> succeeds
+        $this->post(route('reservations.store'), [
+            'party_size' => 10,
+            'duration_minutes' => 90,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'table_ids' => [$t1->id, $t2->id, $t3->id],
+            'customer_name' => 'Big Group',
+            'customer_phone' => '09123123123',
+            'payment_reference' => '112233',
+        ])->assertRedirect();
+
+        $res = Reservation::where('customer_name', 'Big Group')->firstOrFail();
+        $this->assertSame('Tables 1, 2, 3', $res->tablesLabel());
+        $this->assertCount(3, $res->tables);
+
+        // Only Table 4 remains free at 18:00
+        $availAfter = $this->getJson(route('reservations.availability', [
+            'party_size' => 4,
+            'date' => $date,
+            'time_slot' => '18:00',
+            'duration_minutes' => 90,
+        ]))->assertOk();
+        $this->assertSame([$t4->id], collect($availAfter->json('tables'))->pluck('id')->all());
+
+        // Accept & check in -> all 3 tables become occupied with active sessions
+        $this->actingAs($admin)->post(route('admin.reservations.accept', $res))->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.reservations.checkin', $res))->assertRedirect();
+
+        $this->assertSame('occupied', $t1->fresh()->status);
+        $this->assertSame('occupied', $t2->fresh()->status);
+        $this->assertSame('occupied', $t3->fresh()->status);
+        $this->assertSame('available', $t4->fresh()->status);
+
+        // Unified session is shared across all 3 tables
+        $res->refresh();
+        $session = \App\Models\TableSession::findOrFail($res->table_session_id);
+        $this->assertSame($res->id, $session->reservation_id);
+        $this->assertCount(3, $session->tables);
+        $this->assertSame($session->id, $t2->fresh()->resolveActiveSession()?->id);
+        $this->assertSame($session->id, $t3->fresh()->resolveActiveSession()?->id);
+
+        // Ordering from secondary table (t2) with shared join_code attaches to the same session
+        $menu = \App\Models\Menu::create(['name' => 'Tea', 'price' => 1000, 'is_available' => true]);
+        $this->postJson(route('orders.store'), [
+            'table_token' => $t2->public_token,
+            'order_type' => 'dine_in',
+            'payment_method' => 'cash',
+            'session_join_code' => $session->join_code,
+            'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
+        ])->assertCreated()
+            ->assertJsonPath('session_join_code', $session->join_code);
+
+        $this->assertSame(1, $session->orders()->count());
+
+        // Closing session from secondary table closes unified session, resets all 3 tables, and completes reservation
+        $this->actingAs($admin)
+            ->post(route('admin.tables.close-session', $t3->id), ['next_status' => 'cleaning'])
+            ->assertRedirect(route('admin.tables'));
+
+        $this->assertSame('closed', $session->fresh()->status);
+        $this->assertSame('cleaning', $t1->fresh()->status);
+        $this->assertSame('cleaning', $t2->fresh()->status);
+        $this->assertSame('cleaning', $t3->fresh()->status);
+        $this->assertSame(Reservation::STATUS_COMPLETED, $res->fresh()->status);
+    }
+
+    public function test_submit_deposit_proof_requires_payment_screenshot_image(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        ReservationDepositRule::create([
+            'label' => 'Standard 90m',
+            'min_party_size' => 1,
+            'max_party_size' => 10,
+            'min_duration_minutes' => 90,
+            'max_duration_minutes' => 90,
+            'duration_minutes' => 90,
+            'deposit_amount' => 10000,
+            'is_active' => true,
+        ]);
+
+        $table = Table::create(['name' => '1', 'capacity' => 4, 'status' => 'available']);
+        $date = now()->addDays(2)->toDateString();
+
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'reservation_date' => $date,
+            'time_slot' => '18:00',
+            'duration_minutes' => 90,
+            'table_id' => $table->id,
+            'customer_name' => 'Kyaw Kyaw',
+            'customer_phone' => '09123456789',
+        ])->assertRedirect();
+
+        $reservation = Reservation::firstOrFail();
+
+        // Missing image screenshot -> rejected
+        $this->post(route('reservations.deposit', $reservation->access_token), [
+            'payment_reference' => '123456',
+        ])->assertSessionHasErrors('payment_proof');
+
+        // Missing or non-6-digit transaction ID -> rejected
+        $this->post(route('reservations.deposit', $reservation->access_token), [
+            'payment_reference' => '123',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof.png'),
+        ])->assertSessionHasErrors('payment_reference');
+
+        // With 6-digit transaction ID + image screenshot -> accepted
+        $this->post(route('reservations.deposit', $reservation->access_token), [
+            'payment_reference' => '123456',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof.png'),
+        ])->assertRedirect(route('reservations.show', $reservation->access_token))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotNull($reservation->fresh()->payment_proof_path);
+    }
+
+    public function test_slot_interval_and_cleaning_buffer_boundary_availability(): void
+    {
+        Setting::setValue(Setting::RESERVATION_OPEN_TIME_KEY, '10:00');
+        Setting::setValue(Setting::RESERVATION_CLOSE_TIME_KEY, '21:00');
+        Setting::setValue(Setting::RESERVATION_DURATION_MINUTES_KEY, '60');
+        Setting::setValue(Setting::RESERVATION_BUFFER_MINUTES_KEY, '15');
+        Setting::setValue(Setting::RESERVATION_SLOT_INTERVAL_MINUTES_KEY, '15');
+
+        ReservationDepositRule::create([
+            'label' => 'Standard 60m',
+            'min_party_size' => 1,
+            'max_party_size' => 10,
+            'min_duration_minutes' => 60,
+            'max_duration_minutes' => 60,
+            'duration_minutes' => 60,
+            'deposit_amount' => 10000,
+            'is_active' => true,
+        ]);
+
+        $table = Table::create(['name' => '1', 'capacity' => 4, 'status' => 'available']);
+        $date = now()->addDays(2)->toDateString();
+
+        // 1. 15-minute interval anchored at 10:00 generates 10:00, 10:15, 10:30, 10:45...
+        $initialAvail = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '10:00',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+
+        $slotValues = collect($initialAvail->json('slots'))->pluck('value')->all();
+        $this->assertSame(['10:00', '10:15', '10:30', '10:45'], array_slice($slotValues, 0, 4));
+
+        // 2. Book 10:00 (60m dining -> end_time 11:00, buffer 15m -> unavailable until 11:15)
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'reservation_date' => $date,
+            'time_slot' => '10:00',
+            'duration_minutes' => 60,
+            'table_id' => $table->id,
+            'customer_name' => 'First Guest',
+            'customer_phone' => '09111111111',
+        ])->assertRedirect();
+
+        $first = Reservation::firstOrFail();
+        $this->assertSame('10:00', $first->start_time->format('H:i'));
+        $this->assertSame('11:00', $first->end_time->format('H:i'));
+        $this->assertSame(15, $first->buffer_minutes);
+
+        // 11:00 is blocked by the 15-min cleaning buffer (11:00 - 11:15)
+        $avail1100 = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '11:00',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $this->assertEmpty($avail1100->json('tables'));
+
+        // 3. Exactly 11:15 is available and can be booked
+        $avail1115 = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '11:15',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $this->assertSame([$table->id], collect($avail1115->json('tables'))->pluck('id')->all());
+
+        // 4. Add a 12:30 booking; 11:15 (ends dining 12:15 + 15m buffer = 12:30) still fits, 11:30 (ends 12:45) overlaps
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'reservation_date' => $date,
+            'time_slot' => '12:30',
+            'duration_minutes' => 60,
+            'table_id' => $table->id,
+            'customer_name' => 'Later Guest',
+            'customer_phone' => '09222222222',
+        ])->assertRedirect();
+
+        $avail1115WithLater = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '11:15',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $this->assertSame([$table->id], collect($avail1115WithLater->json('tables'))->pluck('id')->all());
+
+        $avail1130WithLater = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '11:30',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $this->assertEmpty($avail1130WithLater->json('tables'));
+
+        // Off-interval time (10:07) is rejected on submission and returns empty tables on availability
+        $offIntervalAvail = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '10:07',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $this->assertEmpty($offIntervalAvail->json('tables'));
+
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'reservation_date' => $date,
+            'time_slot' => '10:07',
+            'duration_minutes' => 60,
+            'table_id' => $table->id,
+            'customer_name' => 'Off Interval Guest',
+            'customer_phone' => '09333333333',
+        ])->assertSessionHasErrors('time_slot');
+
+        // 5. 60-minute interval continues to generate hourly candidates and rejects 11:15
+        Setting::setValue(Setting::RESERVATION_SLOT_INTERVAL_MINUTES_KEY, '60');
+        $this->assertSame(60, Setting::reservationSlotIntervalMinutes());
+
+        $hourlyAvail = $this->getJson(route('reservations.availability', [
+            'party_size' => 2,
+            'date' => $date,
+            'time_slot' => '14:00',
+            'duration_minutes' => 60,
+        ]))->assertOk();
+        $hourlySlots = collect($hourlyAvail->json('slots'))->pluck('value')->all();
+        $this->assertSame(['10:00', '11:00', '12:00', '13:00'], array_slice($hourlySlots, 0, 4));
+
+        $this->post(route('reservations.store'), [
+            'party_size' => 2,
+            'reservation_date' => $date,
+            'time_slot' => '11:15',
+            'duration_minutes' => 60,
+            'table_id' => $table->id,
+            'customer_name' => 'Invalid Hourly Slot Guest',
+            'customer_phone' => '09444444444',
+        ])->assertSessionHasErrors('time_slot');
     }
 }

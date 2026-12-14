@@ -33,6 +33,9 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    public const MAX_ATTEMPTS = 5;
+    public const DECAY_SECONDS = 60;
+
     /**
      * Attempt to authenticate the request's credentials.
      *
@@ -43,10 +46,17 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
+
+            if (RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
+                $this->ensureIsNotRateLimited();
+            }
+
+            $remaining = RateLimiter::remaining($this->throttleKey(), self::MAX_ATTEMPTS);
+            $message = trans('auth.failed')." ({$remaining} ".str('attempt')->plural($remaining).' remaining before temporary lockout.)';
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => $message,
             ]);
         }
 
@@ -60,13 +70,14 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
             return;
         }
 
         event(new Lockout($this));
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
+        $this->session()->flash('login_lockout_seconds', $seconds);
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [

@@ -142,7 +142,7 @@ class StaffNotificationService
             $title,
             $body,
             route('admin.menus.edit', $menu->id),
-            false,
+            true,
         );
     }
 
@@ -213,27 +213,55 @@ class StaffNotificationService
         AdminNotificationRead::insertOrIgnore($rows);
     }
 
+    public static function clearAll(): void
+    {
+        DB::transaction(function () {
+            AdminNotificationRead::query()->delete();
+            AdminNotification::query()->delete();
+        });
+    }
+
     public static function resolveSoundPreferences(User $user): array
     {
         $pref = UserNotificationPreference::where('user_id', $user->id)->first();
         $sounds = UserNotificationPreference::availableSounds();
 
         $defaultEnabled = Setting::notificationSoundEnabled();
-        $defaultSound = Setting::defaultNotificationSound();
-
         $enabled = $pref?->sound_enabled !== null ? (bool) $pref->sound_enabled : $defaultEnabled;
-        $resolvedPrefSound = UserNotificationPreference::resolveSoundKey($pref?->sound_key, $sounds);
-        $soundKey = $resolvedPrefSound ?? $defaultSound;
-        $soundUrl = ($soundKey && isset($sounds[$soundKey])) ? $sounds[$soundKey]['url'] : null;
         $volume = $pref ? max(0, min(100, (int) $pref->volume)) : 80;
+
+        $legacyPrefSound = UserNotificationPreference::resolveSoundKey($pref?->sound_key, $sounds);
+
+        $resolveCategory = function (string $category, ?string $categoryPrefValue) use ($sounds, $legacyPrefSound): array {
+            $resolvedPref = UserNotificationPreference::resolveSoundKey($categoryPrefValue, $sounds)
+                ?? $legacyPrefSound;
+            $key = $resolvedPref ?? Setting::defaultNotificationSoundFor($category);
+            $url = ($key && isset($sounds[$key])) ? $sounds[$key]['url'] : null;
+
+            return [
+                'sound_key' => $key,
+                'sound_url' => $url,
+                'uses_default' => $categoryPrefValue === null && $legacyPrefSound === null,
+            ];
+        };
+
+        $categories = [
+            'order' => $resolveCategory('order', $pref?->order_sound_key),
+            'reservation' => $resolveCategory('reservation', $pref?->reservation_sound_key),
+            'low_stock' => $resolveCategory('low_stock', $pref?->low_stock_sound_key),
+        ];
+
+        $orderSoundKey = $categories['order']['sound_key'];
+        $orderSoundUrl = $categories['order']['sound_url'];
 
         return [
             'sound_enabled' => $enabled,
-            'sound_key' => $soundKey,
-            'sound_url' => $soundUrl,
+            'sound_key' => $orderSoundKey,
+            'sound_url' => $orderSoundUrl,
             'volume' => $volume,
             'uses_default_enabled' => $pref?->sound_enabled === null,
-            'uses_default_sound' => $pref?->sound_key === null,
+            'uses_default_sound' => $pref?->sound_key === null && $pref?->order_sound_key === null,
+            'categories' => $categories,
         ];
     }
 }

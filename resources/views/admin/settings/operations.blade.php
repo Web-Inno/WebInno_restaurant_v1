@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Control store ordering status, delivery fee, and minimum delivery order')
 
 @section('content')
-    <div class="mx-auto w-full max-w-6xl">
+    <div class="w-full">
         @include('admin.settings._nav')
 
         <section class="admin-glass-card p-6">

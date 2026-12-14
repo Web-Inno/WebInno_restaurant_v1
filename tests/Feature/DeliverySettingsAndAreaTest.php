@@ -152,12 +152,14 @@ class DeliverySettingsAndAreaTest extends TestCase
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ])->assertUnprocessable()->assertJsonValidationErrors(['order_type']);
 
+        \Illuminate\Support\Facades\Storage::fake('public');
         $this->postJson(route('orders.store'), [
             'order_type' => 'pickup',
             'customer_name' => 'Aye Aye',
             'customer_phone' => '09111222333',
             'payment_method' => 'mmqr',
             'payment_reference' => '100004',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof1.png'),
             'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
         ])->assertCreated()->assertJsonPath('order_type', 'pickup');
 
@@ -192,6 +194,7 @@ class DeliverySettingsAndAreaTest extends TestCase
         ])->assertUnprocessable();
 
         // Meets minimum (6000 >= 5000) & ignores client-tampered fee/name
+        \Illuminate\Support\Facades\Storage::fake('public');
         $response = $this->postJson(route('orders.store'), [
             'order_type' => 'delivery',
             'customer_name' => 'Min Thu',
@@ -202,6 +205,7 @@ class DeliverySettingsAndAreaTest extends TestCase
             'delivery_address' => 'Building 4, Yankin',
             'payment_method' => 'mmqr',
             'payment_reference' => '100006',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof2.png'),
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertCreated();
 
