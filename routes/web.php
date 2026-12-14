@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminReservationController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestMenuController;
 use App\Http\Controllers\MenuController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentSettingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\SettingsController;
@@ -37,14 +39,23 @@ Route::get('/sitemap.xml', function () {
 
 Route::get('/storage/{path}', function (string $path) {
     $baseDir = realpath(storage_path('app/public'));
-    $filePath = $baseDir ? realpath($baseDir.DIRECTORY_SEPARATOR.ltrim($path, '/\\')) : false;
+    $filePath = $baseDir
+        ? realpath($baseDir . DIRECTORY_SEPARATOR . ltrim($path, '/\\'))
+        : false;
 
-    abort_unless($baseDir && $filePath && str_starts_with($filePath, $baseDir) && is_file($filePath), 404);
+    abort_unless(
+        $baseDir &&
+        $filePath &&
+        str_starts_with($filePath, $baseDir) &&
+        is_file($filePath),
+        404
+    );
 
     return response()->file($filePath);
 })->where('path', '.*')->name('storage.serve');
 
-Route::get('/menu/{table:public_token}', [GuestMenuController::class, 'show'])->name('guest.menu');
+Route::get('/menu/{table:public_token}', [GuestMenuController::class, 'show'])
+    ->name('guest.menu');
 
 Route::get('/dashboard', function () {
     return redirect()->route('admin.dashboard');
@@ -67,18 +78,68 @@ Route::get('/reservations/{token}', [ReservationController::class, 'show'])->nam
 Route::post('/reservations/{token}/deposit', [ReservationController::class, 'submitDeposit'])->middleware('throttle:10,1')->name('reservations.deposit');
 Route::post('/reservations/{token}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
 
+// Customer order submission and order lookup.
+Route::post('/orders', [OrderController::class, 'store'])
+    ->middleware('throttle:15,1')
+    ->name('orders.store');
+
+Route::get('/orders/lookup', [OrderController::class, 'lookup'])
+    ->name('orders.lookup');
+
+Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])
+    ->name('orders.status');
+
+// Coupon validation and available coupon endpoints (CRM / loyalty feature).
+Route::post('/coupons/validate', [OrderController::class, 'validateCoupon'])
+    ->middleware('throttle:30,1')
+    ->name('coupons.validate');
+
+Route::post('/coupons/available', [OrderController::class, 'availableCoupons'])
+    ->middleware('throttle:10,1')
+    ->name('coupons.available');
+
+// Public reservation routes.
+Route::get('/reserve', [ReservationController::class, 'create'])
+    ->name('reservations.create');
+
+Route::get('/reserve/availability', [ReservationController::class, 'availability'])
+    ->name('reservations.availability');
+
+Route::post('/reserve', [ReservationController::class, 'store'])
+    ->middleware('throttle:15,1')
+    ->name('reservations.store');
+
+Route::get('/reservations/lookup', [ReservationController::class, 'lookupForm'])
+    ->name('reservations.lookup');
+
+Route::post('/reservations/lookup', [ReservationController::class, 'lookup'])
+    ->middleware('throttle:15,1')
+    ->name('reservations.lookup.submit');
+
+Route::get('/reservations/{token}', [ReservationController::class, 'show'])
+    ->name('reservations.show');
+
+Route::post('/reservations/{token}/deposit', [ReservationController::class, 'submitDeposit'])
+    ->middleware('throttle:10,1')
+    ->name('reservations.deposit');
+
+Route::post('/reservations/{token}/cancel', [ReservationController::class, 'cancel'])
+    ->name('reservations.cancel');
+
+// Authenticated user profile routes.
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Authenticated admin-only table API endpoints used outside the admin URL prefix.
 Route::middleware(['auth', AdminMiddleware::class])->group(function () {
-    // Keep the authenticated table API endpoint restricted to admins.
     Route::post('/tables', [TableController::class, 'store'])->name('tables.store');
     Route::get('/tables/{table}/qr', [TableController::class, 'qr'])->name('tables.qr');
 });
 
+// Admin panel routes.
 Route::middleware(['auth', AdminMiddleware::class])
     ->prefix('admin')
     ->name('admin.')
@@ -87,11 +148,14 @@ Route::middleware(['auth', AdminMiddleware::class])
 
         Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('home');
 
-        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
 
+        // Reports.
         Route::get('/reports', [ReportController::class, 'index'])->name('reports');
         Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 
+        // Menu management.
         Route::get('/menus', [MenuController::class, 'index'])->name('menus');
         Route::get('/menus/create', [MenuController::class, 'create'])->name('menus.create');
         Route::post('/menus', [MenuController::class, 'store'])->name('menus.store');
@@ -101,6 +165,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::delete('/menus/batch', [MenuController::class, 'batchDestroy'])->name('menus.batch-destroy');
         Route::delete('/menus/{id}', [MenuController::class, 'destroy'])->name('menus.destroy');
 
+        // Category management.
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories');
         Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
@@ -109,6 +174,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::delete('/categories/batch', [CategoryController::class, 'batchDestroy'])->name('categories.batch-destroy');
         Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
+        // Table management.
         Route::get('/tables', [TableController::class, 'index'])->name('tables');
         Route::get('/tables/create', [TableController::class, 'create'])->name('tables.create');
         Route::post('/tables', [TableController::class, 'store'])->name('tables.store');
@@ -137,6 +203,31 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::delete('/tables/batch', [TableController::class, 'batchDestroy'])->name('tables.batch-destroy');
         Route::delete('/tables/{id}', [TableController::class, 'destroy'])->name('tables.destroy');
 
+        // Reservation management.
+        Route::get('/reservations', [AdminReservationController::class, 'index'])
+            ->name('reservations.index');
+        Route::get('/reservations/scan/{qrToken}', [AdminReservationController::class, 'scanQr'])
+            ->name('reservations.checkin.scan');
+        Route::get('/reservations/{reservation}', [AdminReservationController::class, 'show'])
+            ->name('reservations.show');
+        Route::post('/reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])
+            ->name('reservations.accept');
+        Route::post('/reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])
+            ->name('reservations.reject');
+        Route::post('/reservations/{reservation}/refund', [AdminReservationController::class, 'markRefunded'])
+            ->name('reservations.refund');
+        Route::post('/reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])
+            ->name('reservations.checkin');
+        Route::post('/reservations/{reservation}/complete', [AdminReservationController::class, 'complete'])
+            ->name('reservations.complete');
+        Route::post('/reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])
+            ->name('reservations.no-show');
+        Route::post('/reservations/{reservation}/cancel', [AdminReservationController::class, 'cancel'])
+            ->name('reservations.cancel');
+        Route::delete('/reservations/{reservation}', [AdminReservationController::class, 'destroy'])
+            ->name('reservations.destroy');
+
+        // Order management.
         Route::get('/orders', [OrderController::class, 'index'])->name('orders');
         Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::patch('/orders/{id}/payment', [OrderController::class, 'reviewPayment'])->name('orders.payment.review');
@@ -146,6 +237,23 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::delete('/orders/batch', [OrderController::class, 'batchDestroy'])->name('orders.batch-destroy');
         Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
+        // Customer CRM management.
+        Route::get('/customers', [CustomerController::class, 'index'])->name('customers');
+        Route::get('/customers/{id}', [CustomerController::class, 'show'])
+            ->whereNumber('id')
+            ->name('customers.show');
+
+        // Promotion management.
+        Route::get('/promotions', [PromotionController::class, 'index'])->name('promotions');
+        Route::get('/promotions/create', [PromotionController::class, 'create'])->name('promotions.create');
+        Route::post('/promotions', [PromotionController::class, 'store'])->name('promotions.store');
+        Route::get('/promotions/{id}/edit', [PromotionController::class, 'edit'])->name('promotions.edit');
+        Route::get('/promotions/{id}/issue', [PromotionController::class, 'issueForm'])->name('promotions.issue-form');
+        Route::post('/promotions/{id}/issue', [PromotionController::class, 'issueCoupon'])->name('promotions.issue');
+        Route::put('/promotions/{id}', [PromotionController::class, 'update'])->name('promotions.update');
+        Route::patch('/promotions/{id}/toggle', [PromotionController::class, 'toggleStatus'])->name('promotions.toggle');
+
+        // General settings and operations.
         Route::get('/settings', [SettingsController::class, 'general'])->name('settings');
         Route::get('/settings/general', [SettingsController::class, 'general'])->name('settings.general');
         Route::post('/settings/general', [SettingsController::class, 'updateGeneral'])->name('settings.general.update');
@@ -166,18 +274,25 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/settings/appearance', [SettingsController::class, 'appearance'])->name('settings.appearance');
         Route::post('/settings/appearance', [SettingsController::class, 'updateAppearance'])->name('settings.appearance.update');
         Route::get('/settings/notifications', [SettingsController::class, 'notifications'])->name('settings.notifications');
-        Route::post('/settings/notifications', [PaymentSettingController::class, 'updateNotificationSettings'])->name('settings.notifications.update');
+        Route::post('/settings/notifications', [PaymentSettingController::class, 'updateNotificationSettings'])
+            ->name('settings.notifications.update');
 
+        // Payment QR and store settings.
         Route::get('/payment-qr', [PaymentSettingController::class, 'index'])->name('payment-qr');
         Route::post('/payment-qr', [PaymentSettingController::class, 'update'])->name('payment-qr.update');
-        Route::post('/payment-qr/settings', [PaymentSettingController::class, 'updateStoreSettings'])->name('store-settings.update');
+        Route::post('/payment-qr/settings', [PaymentSettingController::class, 'updateStoreSettings'])
+            ->name('store-settings.update');
 
+        // Notification center.
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
         Route::delete('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
         Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
+        Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])
+            ->name('notifications.preferences.update');
 
+        // User management.
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
@@ -185,7 +300,6 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
         Route::delete('/users/batch', [UserController::class, 'batchDestroy'])->name('users.batch-destroy');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
-
     });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';
