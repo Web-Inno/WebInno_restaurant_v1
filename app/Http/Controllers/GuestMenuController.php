@@ -13,7 +13,7 @@ class GuestMenuController extends Controller
 
         return view('guest.menu', [
             'table' => $table,
-            'hasActiveSession' => $table->activeSession()->exists(),
+            'hasActiveSession' => $table->resolveActiveSession() !== null,
             'menus' => Menu::where('is_available', true)->orderByDesc('created_at')->orderByDesc('id')->get(),
         ]);
     }

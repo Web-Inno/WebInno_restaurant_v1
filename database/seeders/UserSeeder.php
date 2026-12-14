@@ -23,7 +23,7 @@ class UserSeeder extends Seeder
 
         // Admin Account
         $admin = User::firstOrNew([
-            'email' => 'admin@gmail.com'
+            'email' => 'khanthtalju2004@gmail.com'
         ]);
 
         $admin->name = 'Test Admin';

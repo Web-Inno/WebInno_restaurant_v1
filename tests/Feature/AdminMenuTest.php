@@ -75,4 +75,29 @@ class AdminMenuTest extends TestCase
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
         $this->assertDatabaseHas('menus', ['id' => $menu->id, 'category' => null]);
     }
+
+    public function test_admin_can_toggle_menu_availability_from_table(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $menu = Menu::create([
+            'name' => 'Iced Milk Tea',
+            'price' => 2000,
+            'is_available' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.menus.toggle-availability', $menu->id))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('is_available', false);
+
+        $this->assertFalse((bool) $menu->fresh()->is_available);
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.menus.toggle-availability', $menu->id))
+            ->assertOk()
+            ->assertJsonPath('is_available', true);
+
+        $this->assertTrue((bool) $menu->fresh()->is_available);
+    }
 }

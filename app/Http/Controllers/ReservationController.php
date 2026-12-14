@@ -7,6 +7,7 @@ use App\Models\Reservation;
 use App\Models\ReservationDepositRule;
 use App\Models\Setting;
 use App\Models\Table;
+use App\Services\ReservationDepositService;
 use App\Services\ReservationService;
 use App\Support\PublicStorageMirror;
 use Carbon\Carbon;
@@ -19,17 +20,24 @@ use Illuminate\View\View;
 
 class ReservationController extends Controller
 {
-    public function create(Request $request, ReservationService $service): View
+    public function create(Request $request, ReservationService $service, ReservationDepositService $depositService): View
     {
         $service->expireStaleHolds();
 
         $enabled = Setting::isReservationEnabled() && Setting::isStoreOpen();
-        $availableDurations = ReservationDepositRule::query()
-            ->active()
-            ->distinct()
-            ->orderBy('duration_minutes')
-            ->pluck('duration_minutes')
-            ->values();
+        $hasReservableTables = Table::query()->where('is_active', true)->where('is_reservable', true)->exists();
+        $activeRules = ReservationDepositRule::query()->active()->get();
+        $hasActiveDepositRules = $activeRules->isNotEmpty() || Setting::isReservationFallbackDepositEnabled();
+
+        $candidateDurations = [30, 60, 90, 120, 150, 180, 240, 300, 360];
+        $availableDurations = $activeRules->flatMap(function (ReservationDepositRule $rule) use ($candidateDurations) {
+            $min = (int) ($rule->min_duration_minutes ?: $rule->duration_minutes);
+            $max = (int) ($rule->max_duration_minutes ?: $rule->duration_minutes);
+            $points = array_filter($candidateDurations, fn (int $d) => $d >= $min && $d <= $max);
+            $points[] = $min;
+            $points[] = $max;
+            return $points;
+        })->unique()->sort()->values();
         if ($availableDurations->isEmpty()) {
             $availableDurations = collect([Setting::reservationDurationMinutes()]);
         }
@@ -47,18 +55,24 @@ class ReservationController extends Controller
         $contactPhone = Setting::contactPhone();
         $contactEmail = Setting::contactEmail();
 
-        $partySize = max(1, min(50, (int) $request->query('party_size', 2)));
+        $partySize = max(1, min(200, (int) $request->query('party_size', 2)));
         $selectedDate = (string) $request->query('reservation_date', now()->toDateString());
         $slots = $service->timeSlotsForDate($selectedDate);
+        $validSlotValues = collect($slots)->pluck('value');
         $selectedSlot = (string) $request->query('time_slot', $slots[0]['value'] ?? '');
+        if ($selectedSlot !== '' && ! $validSlotValues->contains($selectedSlot)) {
+            $selectedSlot = $slots[0]['value'] ?? '';
+        }
 
-        $ruleMatch = ReservationDepositRule::matchSingleRule($partySize, $duration);
-        $matchedRule = $ruleMatch['rule'];
-        $depositError = $ruleMatch['error'];
-        $depositAmount = $matchedRule ? (float) $matchedRule->deposit_amount : null;
+        $depositResult = $depositService->calculateDeposit($partySize, $duration);
+        $matchedRule = $depositResult['rule'];
+        $depositMatched = $depositResult['matched'];
+        $depositRuleLabel = $depositResult['rule_label'];
+        $depositError = $depositResult['error'];
+        $depositAmount = $depositResult['deposit_amount'];
 
         $availableTables = collect();
-        if ($enabled && $matchedRule && $selectedSlot !== '') {
+        if ($enabled && $depositMatched && $selectedSlot !== '' && $validSlotValues->contains($selectedSlot)) {
             try {
                 $startTime = Carbon::parse("{$selectedDate} {$selectedSlot}");
                 if ($startTime->isFuture()) {
@@ -69,12 +83,19 @@ class ReservationController extends Controller
             }
         }
 
+        $multiTableRequired = $availableTables->isNotEmpty()
+            && $availableTables->contains(fn (Table $t) => $t->capacity < $partySize);
+
         return view('reservations.create', compact(
             'enabled',
+            'hasReservableTables',
+            'hasActiveDepositRules',
             'availableDurations',
             'duration',
             'buffer',
             'matchedRule',
+            'depositMatched',
+            'depositRuleLabel',
             'depositError',
             'depositAmount',
             'holdExpiry',
@@ -87,11 +108,12 @@ class ReservationController extends Controller
             'selectedDate',
             'slots',
             'selectedSlot',
-            'availableTables'
+            'availableTables',
+            'multiTableRequired'
         ));
     }
 
-    public function availability(Request $request, ReservationService $service): JsonResponse
+    public function availability(Request $request, ReservationService $service, ReservationDepositService $depositService): JsonResponse
     {
         if (! Setting::isReservationEnabled() || ! Setting::isStoreOpen()) {
             return response()->json([
@@ -102,22 +124,22 @@ class ReservationController extends Controller
         }
 
         $data = $request->validate([
-            'party_size' => ['required', 'integer', 'min:1', 'max:50'],
+            'party_size' => ['required', 'integer', 'min:1', 'max:200'],
             'duration_minutes' => ['nullable', 'integer', 'min:30', 'max:360'],
             'date' => ['required', 'date'],
             'time_slot' => ['nullable', 'date_format:H:i'],
         ]);
 
         $slots = $service->timeSlotsForDate($data['date']);
+        $validSlotValues = collect($slots)->pluck('value');
         $selectedSlot = $data['time_slot'] ?? ($slots[0]['value'] ?? null);
         $tables = collect();
 
         $partySize = (int) $data['party_size'];
         $duration = (int) ($data['duration_minutes'] ?? Setting::reservationDurationMinutes());
-        $ruleMatch = ReservationDepositRule::matchSingleRule($partySize, $duration);
-        $matchedRule = $ruleMatch['rule'];
+        $depositResult = $depositService->calculateDeposit($partySize, $duration);
 
-        if ($selectedSlot && $matchedRule) {
+        if ($selectedSlot && $validSlotValues->contains($selectedSlot) && $depositResult['matched']) {
             try {
                 $startTime = Carbon::parse("{$data['date']} {$selectedSlot}");
                 if ($startTime->isFuture()) {
@@ -137,20 +159,24 @@ class ReservationController extends Controller
             }
         }
 
+        $multiTableRequired = $tables->isNotEmpty()
+            && $tables->contains(fn ($t) => (int) $t['capacity'] < $partySize);
+
         return response()->json([
             'enabled' => true,
             'slots' => $slots,
             'selected_slot' => $selectedSlot,
             'duration_minutes' => $duration,
-            'deposit_rule_matched' => $matchedRule !== null,
-            'deposit_error' => $ruleMatch['error'],
-            'deposit_amount' => $matchedRule ? (float) $matchedRule->deposit_amount : null,
-            'deposit_rule_label' => $matchedRule?->displayLabel(),
+            'deposit_rule_matched' => $depositResult['matched'],
+            'deposit_error' => $depositResult['error'],
+            'deposit_amount' => $depositResult['deposit_amount'],
+            'deposit_rule_label' => $depositResult['rule_label'],
+            'multi_table_required' => $multiTableRequired,
             'tables' => $tables,
         ]);
     }
 
-    public function store(Request $request, ReservationService $service): RedirectResponse
+    public function store(Request $request, ReservationService $service, ReservationDepositService $depositService): RedirectResponse
     {
         if (! Setting::isReservationEnabled() || ! Setting::isStoreOpen()) {
             throw ValidationException::withMessages([
@@ -159,19 +185,20 @@ class ReservationController extends Controller
         }
 
         $data = $request->validate([
-            'party_size' => ['required', 'integer', 'min:1', 'max:50'],
+            'party_size' => ['required', 'integer', 'min:1', 'max:200'],
             'duration_minutes' => ['nullable', 'integer', 'min:30', 'max:360'],
             'reservation_date' => ['required', 'date', 'after_or_equal:today'],
             'time_slot' => ['required', 'date_format:H:i'],
-            'table_id' => ['required', 'integer', 'exists:tables,id'],
+            'table_id' => ['required_without:table_ids', 'nullable', 'integer', 'exists:tables,id'],
+            'table_ids' => ['required_without:table_id', 'nullable', 'array', 'min:1'],
+            'table_ids.*' => ['integer', 'distinct', 'exists:tables,id'],
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_phone' => ['required', 'string', 'max:40'],
-            'payment_reference' => ['nullable', 'string', 'min:6', 'max:120', 'regex:/^[0-9]+$/'],
+            'payment_reference' => ['nullable', 'string', 'digits:6'],
             'payment_proof' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
-            'payment_reference.min' => 'Transaction ID must be at least 6 digits.',
-            'payment_reference.regex' => 'Transaction ID must contain numbers only.',
+            'payment_reference.digits' => 'Transaction ID must be the last 6 digits (numbers only).',
         ]);
 
         $startTime = Carbon::parse("{$data['reservation_date']} {$data['time_slot']}");
@@ -181,18 +208,26 @@ class ReservationController extends Controller
             ]);
         }
 
+        $validSlots = collect($service->timeSlotsForDate($data['reservation_date']))->pluck('value');
+        if (! $validSlots->contains($data['time_slot'])) {
+            throw ValidationException::withMessages([
+                'time_slot' => ['Please select a valid reservation time slot.'],
+            ]);
+        }
+
         $duration = (int) ($data['duration_minutes'] ?? Setting::reservationDurationMinutes());
         $buffer = Setting::reservationBufferMinutes();
         $holdExpiryMinutes = Setting::reservationHoldExpiryMinutes();
 
-        $ruleMatch = ReservationDepositRule::matchSingleRule((int) $data['party_size'], $duration);
-        if (! $ruleMatch['rule']) {
+        $depositResult = $depositService->calculateDeposit((int) $data['party_size'], $duration);
+        if (! $depositResult['matched']) {
             throw ValidationException::withMessages([
-                'party_size' => [$ruleMatch['error']],
+                'party_size' => [$depositResult['error']],
             ]);
         }
-        $matchedRule = $ruleMatch['rule'];
-        $depositAmount = (float) $matchedRule->deposit_amount;
+        $matchedRule = $depositResult['rule'];
+        $matchedRuleLabel = $depositResult['rule_label'];
+        $depositAmount = (float) $depositResult['deposit_amount'];
 
         $proofPath = null;
         if ($request->hasFile('payment_proof')) {
@@ -200,12 +235,22 @@ class ReservationController extends Controller
             PublicStorageMirror::sync($proofPath);
         }
 
+        $requestedTableIds = collect($data['table_ids'] ?? [$data['table_id']])
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
         $reservation = DB::transaction(function () use (
             $data,
+            $requestedTableIds,
             $startTime,
             $duration,
             $buffer,
             $matchedRule,
+            $matchedRuleLabel,
             $depositAmount,
             $holdExpiryMinutes,
             $proofPath,
@@ -213,27 +258,53 @@ class ReservationController extends Controller
         ) {
             $service->expireStaleHolds();
 
-            $table = Table::query()->where('id', (int) $data['table_id'])->lockForUpdate()->firstOrFail();
+            $tables = Table::query()
+                ->whereIn('id', $requestedTableIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
-            if ($table->capacity < (int) $data['party_size']) {
-                throw ValidationException::withMessages([
-                    'table_id' => ["Table {$table->name} only seats {$table->capacity} guests."],
-                ]);
+            $partySize = (int) $data['party_size'];
+            $combinedCapacity = (int) $tables->sum('capacity');
+
+            if ($combinedCapacity < $partySize) {
+                $errKey = isset($data['table_ids']) ? 'table_ids' : 'table_id';
+                $msg = $tables->count() === 1
+                    ? "Table {$tables->first()->name} only seats {$tables->first()->capacity} guests."
+                    : "Selected tables only seat {$combinedCapacity} guests, but your party size is {$partySize}.";
+                throw ValidationException::withMessages([$errKey => [$msg]]);
             }
 
-            if (! $service->isTableAvailable($table, $startTime, $duration, $buffer)) {
-                throw ValidationException::withMessages([
-                    'table_id' => ["Table {$table->name} is no longer available for this time slot. Please choose another table or time."],
-                ]);
+            if ($tables->count() > 1) {
+                $smallestCap = (int) $tables->min('capacity');
+                if (($combinedCapacity - $smallestCap) >= $partySize) {
+                    throw ValidationException::withMessages([
+                        'table_ids' => ["You already have enough seats for {$partySize} guests without adding extra tables."],
+                    ]);
+                }
             }
 
-            return Reservation::create([
-                'table_id' => $table->id,
-                'deposit_rule_id' => $matchedRule->id,
-                'deposit_rule_label' => $matchedRule->displayLabel(),
+            foreach ($tables as $table) {
+                if (! $service->isTableAvailable($table, $startTime, $duration, $buffer)) {
+                    $errKey = isset($data['table_ids']) ? 'table_ids' : 'table_id';
+                    throw ValidationException::withMessages([
+                        $errKey => ["Table {$table->name} is no longer available for this time slot. Please choose another table or time."],
+                    ]);
+                }
+            }
+
+            $hasEvidence = filled($data['payment_reference'] ?? null) || filled($proofPath);
+            $initialDepositStatus = $depositAmount <= 0
+                ? Reservation::DEPOSIT_NOT_REQUIRED
+                : ($hasEvidence ? Reservation::DEPOSIT_PENDING_REVIEW : Reservation::DEPOSIT_UNPAID);
+
+            $reservation = Reservation::create([
+                'table_id' => $tables->first()->id,
+                'deposit_rule_id' => $matchedRule?->id,
+                'deposit_rule_label' => $matchedRuleLabel,
                 'customer_name' => trim($data['customer_name']),
                 'customer_phone' => trim($data['customer_phone']),
-                'party_size' => (int) $data['party_size'],
+                'party_size' => $partySize,
                 'reservation_date' => $startTime->toDateString(),
                 'start_time' => $startTime,
                 'end_time' => $startTime->copy()->addMinutes($duration),
@@ -241,20 +312,25 @@ class ReservationController extends Controller
                 'buffer_minutes' => $buffer,
                 'status' => Reservation::STATUS_PENDING_REVIEW,
                 'deposit_amount' => $depositAmount,
-                'deposit_status' => $depositAmount > 0 ? Reservation::DEPOSIT_PENDING_REVIEW : Reservation::DEPOSIT_NOT_REQUIRED,
+                'deposit_paid_amount' => 0,
+                'deposit_status' => $initialDepositStatus,
                 'payment_method' => 'mmqr',
                 'payment_reference' => filled($data['payment_reference'] ?? null) ? trim($data['payment_reference']) : null,
                 'payment_proof_path' => $proofPath,
                 'hold_expires_at' => now()->addMinutes($holdExpiryMinutes),
                 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
             ]);
+
+            $reservation->tables()->sync($tables->pluck('id')->all());
+
+            return $reservation->load('tables');
         });
 
         AdminNotification::create([
             'event_type' => 'reservation_pending',
             'event_key' => "reservation_pending_{$reservation->id}",
             'title' => "New Reservation {$reservation->booking_reference}",
-            'body' => "{$reservation->customer_name} ({$reservation->party_size} guests) requested Table {$reservation->table->name} on {$reservation->start_time->format('M j, g:i A')}.",
+            'body' => "{$reservation->customer_name} ({$reservation->party_size} guests) requested {$reservation->tablesLabel()} on {$reservation->start_time->format('M j, g:i A')}.",
             'url' => route('admin.reservations.show', $reservation),
             'order_id' => null,
             'play_sound' => true,
@@ -269,7 +345,7 @@ class ReservationController extends Controller
     {
         $service->expireStaleHolds();
 
-        $reservation = Reservation::with(['table', 'session'])
+        $reservation = Reservation::with(['table', 'tables', 'session'])
             ->where('access_token', $token)
             ->firstOrFail();
 
@@ -294,12 +370,15 @@ class ReservationController extends Controller
                 ->withErrors(['deposit' => 'Deposit details can only be updated while the reservation is awaiting review.']);
         }
 
+        $proofRule = $reservation->payment_proof_path ? 'nullable' : 'required';
+
         $data = $request->validate([
-            'payment_reference' => ['nullable', 'string', 'min:6', 'max:120', 'regex:/^[0-9]+$/'],
-            'payment_proof' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+            'payment_reference' => ['required', 'string', 'digits:6'],
+            'payment_proof' => [$proofRule, 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
         ], [
-            'payment_reference.min' => 'Transaction ID must be at least 6 digits.',
-            'payment_reference.regex' => 'Transaction ID must contain numbers only.',
+            'payment_reference.required' => 'Please enter the last 6 digits of your transaction ID.',
+            'payment_reference.digits' => 'Transaction ID must be the last 6 digits (numbers only).',
+            'payment_proof.required' => 'Please upload your payment screenshot.',
         ]);
 
         if (blank($data['payment_reference'] ?? null) && ! $request->hasFile('payment_proof')) {

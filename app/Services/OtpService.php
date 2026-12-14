@@ -37,19 +37,37 @@ class OtpService
             'expires_at' => now()->addMinutes(self::EXPIRY_MINUTES),
         ]);
 
+        $useSynchronousMail = app()->environment('testing')
+            || in_array((string) config('mail.default'), ['log', 'array'], true);
+
         $mailSent = false;
-        try {
-            Mail::to($user->email)->send(new StaffOtpMail($user, $plainCode, self::EXPIRY_MINUTES));
+        if ($useSynchronousMail) {
+            try {
+                Mail::to($user->email)->send(new StaffOtpMail($user, $plainCode, self::EXPIRY_MINUTES));
+                $mailSent = true;
+            } catch (\Throwable $exception) {
+                Log::warning('Failed to send staff OTP email.', [
+                    'user_id' => $user->id,
+                    'email' => $user->email,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        } else {
             $mailSent = true;
-        } catch (\Throwable $exception) {
-            Log::warning('Failed to send staff OTP email.', [
-                'user_id' => $user->id,
-                'email' => $user->email,
-                'error' => $exception->getMessage(),
-            ]);
+            dispatch(function () use ($user, $plainCode): void {
+                try {
+                    Mail::to($user->email)->send(new StaffOtpMail($user, $plainCode, self::EXPIRY_MINUTES));
+                } catch (\Throwable $exception) {
+                    Log::warning('Failed to send staff OTP email.', [
+                        'user_id' => $user->id,
+                        'email' => $user->email,
+                        'error' => $exception->getMessage(),
+                    ]);
+                }
+            })->afterResponse();
         }
 
-        $isDemoFallback = app()->environment('local', 'testing')
+        $isDemoFallback = app()->environment('testing')
             || in_array((string) config('mail.default'), ['log', 'array'], true)
             || ! $mailSent;
 

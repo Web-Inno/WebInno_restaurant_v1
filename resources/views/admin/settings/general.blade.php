@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Public-facing restaurant name, logo, and contact information')
 
 @section('content')
-    <div class="mx-auto w-full max-w-6xl">
+    <div class="w-full">
         @include('admin.settings._nav')
 
         <section class="admin-glass-card p-6">

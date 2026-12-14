@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\Reservation;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -76,6 +77,34 @@ class ReportController extends Controller
                 ucfirst(str_replace('_', ' ', $order->status)),
                 number_format((float) $order->subtotal, 0, '.', ''),
                 $order->created_at?->format('Y-m-d H:i:s') ?? '',
+            ]));
+        }
+        $writer->addRow(Row::fromValues([]));
+
+        $writer->addRow(Row::fromValues(['Reservation Summary']));
+        $writer->addRow(Row::fromValues(['Total Reservations', $report['reservationSummary']['total']]));
+        $writer->addRow(Row::fromValues(['Confirmed / Seated / Completed', $report['reservationSummary']['confirmed_or_completed']]));
+        $writer->addRow(Row::fromValues(['Pending Review', $report['reservationSummary']['pending_review']]));
+        $writer->addRow(Row::fromValues(['Cancelled / Rejected / No-Show / Expired', $report['reservationSummary']['cancelled_or_rejected']]));
+        $writer->addRow(Row::fromValues(['Total Guests (Active)', $report['reservationSummary']['total_guests']]));
+        $writer->addRow(Row::fromValues(['Deposits Verified (MMK)', number_format($report['reservationSummary']['deposits_verified'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Deposits Refunded (MMK)', number_format($report['reservationSummary']['deposits_refunded'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues(['Net Deposits (MMK)', number_format($report['reservationSummary']['net_deposits'], 0, '.', '')]));
+        $writer->addRow(Row::fromValues([]));
+
+        $writer->addRow(Row::fromValues(['Reservation Details']));
+        $writer->addRow(Row::fromValues(['Booking Reference', 'Guest', 'Phone', 'Table', 'Party Size', 'Start Time', 'Status', 'Deposit (MMK)', 'Deposit Status']));
+        foreach ($report['reservations'] as $res) {
+            $writer->addRow(Row::fromValues([
+                $res->booking_reference,
+                $res->customer_name,
+                $res->customer_phone,
+                $res->tablesLabel(),
+                $res->party_size,
+                $res->start_time?->format('Y-m-d H:i') ?? '',
+                $res->statusLabel(),
+                number_format((float) $res->deposit_amount, 0, '.', ''),
+                $res->depositStatusLabel(),
             ]));
         }
 
@@ -163,6 +192,30 @@ class ReportController extends Controller
         $chartSeries = $this->buildChartSeries($activeOrders, $period, $start, $end, $groupFormat);
         $topItems = $this->buildTopItems($activeOrders);
 
+        $reservations = Reservation::with(['table', 'tables'])
+            ->whereBetween('start_time', [$start, $end])
+            ->orderByDesc('start_time')
+            ->get();
+
+        $depositsVerified = (float) $reservations
+            ->whereIn('deposit_status', [Reservation::DEPOSIT_PAID, Reservation::DEPOSIT_PARTIALLY_REFUNDED])
+            ->sum(fn (Reservation $r) => (float) ($r->deposit_paid_amount > 0 ? $r->deposit_paid_amount : $r->deposit_amount));
+
+        $depositsRefunded = (float) $reservations
+            ->whereIn('deposit_status', [Reservation::DEPOSIT_REFUNDED, Reservation::DEPOSIT_PARTIALLY_REFUNDED])
+            ->sum(fn (Reservation $r) => (float) ($r->deposit_refunded_amount ?? $r->deposit_amount));
+
+        $reservationSummary = [
+            'total' => $reservations->count(),
+            'confirmed_or_completed' => $reservations->whereIn('status', [Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED, Reservation::STATUS_COMPLETED])->count(),
+            'pending_review' => $reservations->where('status', Reservation::STATUS_PENDING_REVIEW)->count(),
+            'cancelled_or_rejected' => $reservations->whereIn('status', [Reservation::STATUS_CANCELLED, Reservation::STATUS_REJECTED, Reservation::STATUS_EXPIRED, Reservation::STATUS_NO_SHOW])->count(),
+            'total_guests' => (int) $reservations->whereIn('status', [Reservation::STATUS_PENDING_REVIEW, Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED, Reservation::STATUS_COMPLETED])->sum('party_size'),
+            'deposits_verified' => $depositsVerified,
+            'deposits_refunded' => $depositsRefunded,
+            'net_deposits' => max(0.0, $depositsVerified - $depositsRefunded),
+        ];
+
         return [
             'period' => $period,
             'date' => $anchorDate->format('Y-m-d'),
@@ -173,6 +226,8 @@ class ReportController extends Controller
             'chartSeries' => $chartSeries,
             'topItems' => $topItems,
             'orders' => $orders,
+            'reservations' => $reservations,
+            'reservationSummary' => $reservationSummary,
         ];
     }
 

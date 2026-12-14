@@ -7,6 +7,7 @@ use App\Models\FestivalTheme;
 use App\Models\ReservationDepositRule;
 use App\Models\Setting;
 use App\Services\RealtimeBroadcaster;
+use App\Services\ReservationDepositService;
 use App\Models\UserNotificationPreference;
 use App\Services\StaffNotificationService;
 use App\Support\PublicStorageMirror;
@@ -197,19 +198,24 @@ class SettingsController extends Controller
             ->with('success', "Delivery area \"{$name}\" removed.");
     }
 
-    public function reservations(): View
+    public function reservations(ReservationDepositService $depositService): View
     {
         return view('admin.settings.reservations', [
             'reservationEnabled' => Setting::isReservationEnabled(),
             'durationMinutes' => Setting::reservationDurationMinutes(),
             'bufferMinutes' => Setting::reservationBufferMinutes(),
-            'depositMode' => Setting::reservationDepositMode(),
-            'depositAmount' => Setting::reservationDepositAmount(),
             'holdExpiryMinutes' => Setting::reservationHoldExpiryMinutes(),
             'depositBillPolicy' => Setting::reservationDepositBillPolicy(),
             'cancellationPolicy' => Setting::reservationCancellationPolicy(),
+            'fallbackDepositEnabled' => Setting::isReservationFallbackDepositEnabled(),
+            'fallbackDepositAmount' => Setting::reservationFallbackDepositAmount(),
+            'openTime' => Setting::reservationOpenTime(),
+            'closeTime' => Setting::reservationCloseTime(),
+            'slotIntervalMinutes' => Setting::reservationSlotIntervalMinutes(),
+            'coverageGaps' => $depositService->coverageGaps(),
             'depositRules' => ReservationDepositRule::query()
-                ->orderBy('duration_minutes')
+                ->orderBy('min_duration_minutes')
+                ->orderBy('max_duration_minutes')
                 ->orderBy('min_party_size')
                 ->get(),
         ]);
@@ -221,21 +227,32 @@ class SettingsController extends Controller
             'reservation_enabled' => ['nullable', 'boolean'],
             'reservation_duration_minutes' => ['required', 'integer', 'min:30', 'max:360'],
             'reservation_buffer_minutes' => ['required', 'integer', 'min:0', 'max:120'],
-            'reservation_deposit_mode' => ['required', Rule::in(['none', 'fixed', 'per_guest', 'per_table'])],
-            'reservation_deposit_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'reservation_hold_expiry_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'reservation_deposit_bill_policy' => ['required', Rule::in(['deduct_from_final_bill', 'separate_fee'])],
             'reservation_cancellation_policy' => ['required', 'string', 'max:500'],
+            'reservation_fallback_deposit_enabled' => ['nullable', 'boolean'],
+            'reservation_fallback_deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'reservation_open_time' => ['required', 'date_format:H:i'],
+            'reservation_close_time' => ['required', 'date_format:H:i', 'after:reservation_open_time'],
+            'reservation_slot_interval_minutes' => ['required', 'integer', Rule::in(Setting::RESERVATION_SLOT_INTERVALS)],
         ]);
 
         Setting::setValue(Setting::RESERVATION_ENABLED_KEY, $request->boolean('reservation_enabled') ? '1' : '0');
         Setting::setValue(Setting::RESERVATION_DURATION_MINUTES_KEY, (string) $data['reservation_duration_minutes']);
         Setting::setValue(Setting::RESERVATION_BUFFER_MINUTES_KEY, (string) $data['reservation_buffer_minutes']);
-        Setting::setValue(Setting::RESERVATION_DEPOSIT_MODE_KEY, $data['reservation_deposit_mode']);
-        Setting::setValue(Setting::RESERVATION_DEPOSIT_AMOUNT_KEY, number_format((float) $data['reservation_deposit_amount'], 2, '.', ''));
         Setting::setValue(Setting::RESERVATION_HOLD_EXPIRY_MINUTES_KEY, (string) $data['reservation_hold_expiry_minutes']);
         Setting::setValue(Setting::RESERVATION_DEPOSIT_BILL_POLICY_KEY, $data['reservation_deposit_bill_policy']);
         Setting::setValue(Setting::RESERVATION_CANCELLATION_POLICY_KEY, trim($data['reservation_cancellation_policy']));
+        Setting::setValue(Setting::RESERVATION_FALLBACK_DEPOSIT_ENABLED_KEY, $request->boolean('reservation_fallback_deposit_enabled') ? '1' : '0');
+        Setting::setValue(Setting::RESERVATION_OPEN_TIME_KEY, $data['reservation_open_time']);
+        Setting::setValue(Setting::RESERVATION_CLOSE_TIME_KEY, $data['reservation_close_time']);
+        Setting::setValue(Setting::RESERVATION_SLOT_INTERVAL_MINUTES_KEY, (string) $data['reservation_slot_interval_minutes']);
+        if (isset($data['reservation_fallback_deposit_amount'])) {
+            Setting::setValue(
+                Setting::RESERVATION_FALLBACK_DEPOSIT_AMOUNT_KEY,
+                number_format((float) $data['reservation_fallback_deposit_amount'], 2, '.', '')
+            );
+        }
         RealtimeBroadcaster::availability('reservation_settings_changed');
 
         return redirect()
@@ -245,33 +262,28 @@ class SettingsController extends Controller
 
     public function storeReservationDepositRule(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'label' => ['nullable', 'string', 'max:120'],
-            'min_party_size' => ['required', 'integer', 'min:1', 'max:50'],
-            'max_party_size' => ['required', 'integer', 'gte:min_party_size', 'max:50'],
-            'duration_minutes' => ['required', 'integer', 'min:30', 'max:360'],
-            'deposit_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
-
+        $data = $this->validateDepositRuleRequest($request);
         $isActive = $request->has('is_active') ? $request->boolean('is_active') : true;
 
         if ($isActive && ReservationDepositRule::hasActiveOverlap(
-            (int) $data['min_party_size'],
-            (int) $data['max_party_size'],
-            (int) $data['duration_minutes']
+            $data['min_party_size'],
+            $data['max_party_size'],
+            $data['min_duration_minutes'],
+            $data['max_duration_minutes'],
         )) {
             return back()
                 ->withInput()
-                ->withErrors(['min_party_size' => 'This party-size range overlaps an existing active deposit rule for the same duration.']);
+                ->withErrors(['min_party_size' => 'This party-size and duration range overlaps an existing active deposit rule.']);
         }
 
         ReservationDepositRule::create([
-            'label' => filled($data['label'] ?? null) ? trim($data['label']) : null,
-            'min_party_size' => (int) $data['min_party_size'],
-            'max_party_size' => (int) $data['max_party_size'],
-            'duration_minutes' => (int) $data['duration_minutes'],
-            'deposit_amount' => number_format((float) $data['deposit_amount'], 2, '.', ''),
+            'label' => $data['label'],
+            'min_party_size' => $data['min_party_size'],
+            'max_party_size' => $data['max_party_size'],
+            'duration_minutes' => $data['min_duration_minutes'],
+            'min_duration_minutes' => $data['min_duration_minutes'],
+            'max_duration_minutes' => $data['max_duration_minutes'],
+            'deposit_amount' => number_format($data['deposit_amount'], 2, '.', ''),
             'is_active' => $isActive,
         ]);
 
@@ -282,19 +294,14 @@ class SettingsController extends Controller
 
     public function updateReservationDepositRule(Request $request, ReservationDepositRule $rule): RedirectResponse
     {
-        $data = $request->validate([
-            'label' => ['nullable', 'string', 'max:120'],
-            'min_party_size' => ['required', 'integer', 'min:1', 'max:50'],
-            'max_party_size' => ['required', 'integer', 'gte:min_party_size', 'max:50'],
-            'duration_minutes' => ['required', 'integer', 'min:30', 'max:360'],
-            'deposit_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
-        ]);
+        $data = $this->validateDepositRuleRequest($request);
 
         if ($rule->is_active && ReservationDepositRule::hasActiveOverlap(
-            (int) $data['min_party_size'],
-            (int) $data['max_party_size'],
-            (int) $data['duration_minutes'],
-            $rule->id
+            $data['min_party_size'],
+            $data['max_party_size'],
+            $data['min_duration_minutes'],
+            $data['max_duration_minutes'],
+            $rule->id,
         )) {
             return back()
                 ->withInput()
@@ -302,11 +309,13 @@ class SettingsController extends Controller
         }
 
         $rule->update([
-            'label' => filled($data['label'] ?? null) ? trim($data['label']) : null,
-            'min_party_size' => (int) $data['min_party_size'],
-            'max_party_size' => (int) $data['max_party_size'],
-            'duration_minutes' => (int) $data['duration_minutes'],
-            'deposit_amount' => number_format((float) $data['deposit_amount'], 2, '.', ''),
+            'label' => $data['label'],
+            'min_party_size' => $data['min_party_size'],
+            'max_party_size' => $data['max_party_size'],
+            'duration_minutes' => $data['min_duration_minutes'],
+            'min_duration_minutes' => $data['min_duration_minutes'],
+            'max_duration_minutes' => $data['max_duration_minutes'],
+            'deposit_amount' => number_format($data['deposit_amount'], 2, '.', ''),
         ]);
 
         return redirect()
@@ -321,7 +330,8 @@ class SettingsController extends Controller
         if ($nextActive && ReservationDepositRule::hasActiveOverlap(
             $rule->min_party_size,
             $rule->max_party_size,
-            $rule->duration_minutes,
+            (int) ($rule->min_duration_minutes ?: $rule->duration_minutes),
+            (int) ($rule->max_duration_minutes ?: $rule->duration_minutes),
             $rule->id
         )) {
             return back()->withErrors([
@@ -335,6 +345,49 @@ class SettingsController extends Controller
         return redirect()
             ->route('admin.settings.reservations')
             ->with('success', "Deposit rule {$state}.");
+    }
+
+    /**
+     * @return array{
+     *     label: ?string,
+     *     min_party_size: int,
+     *     max_party_size: int,
+     *     min_duration_minutes: int,
+     *     max_duration_minutes: int,
+     *     deposit_amount: float
+     * }
+     */
+    private function validateDepositRuleRequest(Request $request): array
+    {
+        $hasRange = $request->filled('min_duration_minutes') || $request->filled('max_duration_minutes');
+
+        $rules = [
+            'label' => ['nullable', 'string', 'max:120'],
+            'min_party_size' => ['required', 'integer', 'min:1', 'max:200'],
+            'max_party_size' => ['required', 'integer', 'gte:min_party_size', 'max:200'],
+            'deposit_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
+        ];
+
+        if ($hasRange) {
+            $rules['min_duration_minutes'] = ['required', 'integer', 'min:30', 'max:360'];
+            $rules['max_duration_minutes'] = ['required', 'integer', 'gte:min_duration_minutes', 'max:360'];
+        } else {
+            $rules['duration_minutes'] = ['required', 'integer', 'min:30', 'max:360'];
+        }
+
+        $data = $request->validate($rules);
+
+        $minDuration = (int) ($hasRange ? $data['min_duration_minutes'] : $data['duration_minutes']);
+        $maxDuration = (int) ($hasRange ? $data['max_duration_minutes'] : $data['duration_minutes']);
+
+        return [
+            'label' => filled($data['label'] ?? null) ? trim($data['label']) : null,
+            'min_party_size' => (int) $data['min_party_size'],
+            'max_party_size' => (int) $data['max_party_size'],
+            'min_duration_minutes' => $minDuration,
+            'max_duration_minutes' => $maxDuration,
+            'deposit_amount' => (float) $data['deposit_amount'],
+        ];
     }
 
     public function appearance(): View
@@ -378,6 +431,9 @@ class SettingsController extends Controller
         return view('admin.settings.notifications', [
             'notificationSoundEnabled' => Setting::notificationSoundEnabled(),
             'defaultNotificationSound' => Setting::defaultNotificationSound(),
+            'defaultOrderSound' => Setting::defaultNotificationSoundFor('order'),
+            'defaultReservationSound' => Setting::defaultNotificationSoundFor('reservation'),
+            'defaultLowStockSound' => Setting::defaultNotificationSoundFor('low_stock'),
             'builtInSounds' => UserNotificationPreference::availableSounds(),
             'personalPref' => UserNotificationPreference::where('user_id', $request->user()->id)->first(),
             'resolvedSound' => StaffNotificationService::resolveSoundPreferences($request->user()),

@@ -19,6 +19,7 @@ class CategoryController extends Controller
         $columns = ['name' => 'Name', 'slug' => 'Slug', 'menus_count' => 'Menu Items'];
         $fields = $this->formFields();
         $search = trim((string) $request->query('q', ''));
+        $sort = (string) $request->query('sort', '');
 
         $records = Category::query()
             ->withCount('menus')
@@ -26,11 +27,26 @@ class CategoryController extends Controller
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%");
             }))
-            ->orderBy('name')
+            ->when($sort === 'name_desc', fn ($query) => $query->orderByDesc('name'))
+            ->when($sort === 'items_desc', fn ($query) => $query->orderByDesc('menus_count')->orderBy('name'))
+            ->when($sort === 'latest', fn ($query) => $query->latest()->orderByDesc('id'))
+            ->when(! in_array($sort, ['name_desc', 'items_desc', 'latest'], true), fn ($query) => $query->orderBy('name'))
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search'));
+        $filters = [
+            'sort' => [
+                'label' => 'Sort: Name (A–Z)',
+                'value' => in_array($sort, ['name_desc', 'items_desc', 'latest'], true) ? $sort : '',
+                'options' => [
+                    'name_desc' => 'Name (Z–A)',
+                    'items_desc' => 'Most Menu Items',
+                    'latest' => 'Latest Created',
+                ],
+            ],
+        ];
+
+        return view('admin.crud.index', compact('resource', 'title', 'columns', 'fields', 'records', 'search', 'filters'));
     }
 
     public function create(): View
@@ -87,6 +103,22 @@ class CategoryController extends Controller
         $category->delete();
 
         return redirect()->route('admin.categories')->with('success', 'Category deleted successfully.');
+    }
+
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $categories = Category::whereIn('id', $data['ids'])->get();
+        if ($categories->isNotEmpty()) {
+            Menu::whereIn('category', $categories->pluck('name')->all())->update(['category' => null]);
+            Category::whereIn('id', $categories->pluck('id')->all())->delete();
+        }
+
+        return redirect()->route('admin.categories')->with('success', $categories->count().' category(s) deleted successfully.');
     }
 
     private function resourceForm(?Category $record): View

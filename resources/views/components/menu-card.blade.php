@@ -80,7 +80,8 @@
                 </a>
             </h2>
             <span class="shrink-0 text-base font-bold text-orange-600 dark:text-orange-400">
-                {{ number_format((float) $menu->price, 0) }} MMK
+                @php($menuPriceNum = (float) $menu->price)
+                {{ fmod($menuPriceNum, 1.0) === 0.0 ? number_format($menuPriceNum, 0) : number_format($menuPriceNum, 2) }} MMK
             </span>
         </div>
 

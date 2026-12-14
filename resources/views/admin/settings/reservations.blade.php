@@ -66,71 +66,80 @@
                     >
                 </div>
 
-                <div>
-                    @php
-                        $depositModeOptions = [
-                            'none' => 'No Deposit Required (0 MMK)',
-                            'fixed' => 'Fixed Deposit per Booking',
-                            'per_guest' => 'Per-Guest Deposit (Amount × Party Size)',
-                            'per_table' => 'Per-Table Deposit (Uses Table Override or Default)',
-                        ];
-                        $selectedDepositMode = old('reservation_deposit_mode', $depositMode);
-                        $selectedDepositModeLabel = $depositModeOptions[$selectedDepositMode] ?? 'Fixed Deposit per Booking';
-                    @endphp
-                    <label id="reservation_deposit_mode_label" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                        Deposit Calculation Mode
-                    </label>
-                    <div class="relative" data-orange-select>
-                        <input id="reservation_deposit_mode" type="hidden" name="reservation_deposit_mode" value="{{ $selectedDepositMode }}" data-orange-select-input>
-                        <button
-                            type="button"
-                            aria-labelledby="reservation_deposit_mode_label"
-                            aria-haspopup="listbox"
-                            aria-expanded="false"
-                            data-orange-select-trigger
-                            class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-left text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                <div class="sm:col-span-2 grid gap-4 sm:grid-cols-3">
+                    <div>
+                        <label for="reservation_open_time" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            First Booking Slot
+                        </label>
+                        <input
+                            id="reservation_open_time"
+                            name="reservation_open_time"
+                            type="time"
+                            value="{{ old('reservation_open_time', $openTime) }}"
+                            required
+                            class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition [color-scheme:light] hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:[color-scheme:dark] dark:hover:border-orange-500/40 dark:focus:border-orange-400"
                         >
-                            <span class="truncate" data-orange-select-label>{{ $selectedDepositModeLabel }}</span>
-                            <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div
-                            role="listbox"
-                            data-orange-select-menu
-                            class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
+                    </div>
+                    <div>
+                        <label for="reservation_close_time" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            Last Booking Slot
+                        </label>
+                        <input
+                            id="reservation_close_time"
+                            name="reservation_close_time"
+                            type="time"
+                            value="{{ old('reservation_close_time', $closeTime) }}"
+                            required
+                            class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition [color-scheme:light] hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:[color-scheme:dark] dark:hover:border-orange-500/40 dark:focus:border-orange-400"
                         >
-                            @foreach ($depositModeOptions as $optVal => $optText)
-                                @php $isOptActive = $selectedDepositMode === $optVal; @endphp
-                                <button
-                                    type="button"
-                                    role="option"
-                                    data-orange-select-option="{{ $optVal }}"
-                                    data-orange-select-text="{{ $optText }}"
-                                    aria-selected="{{ $isOptActive ? 'true' : 'false' }}"
-                                    class="{{ ! $loop->first ? 'mt-0.5 ' : '' }}flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition {{ $isOptActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
-                                >
-                                    <span>{{ $optText }}</span>
-                                </button>
-                            @endforeach
+                    </div>
+                    <div>
+                        @php
+                            $intervalOptions = collect(\App\Models\Setting::RESERVATION_SLOT_INTERVALS)
+                                ->mapWithKeys(fn (int $mins) => [$mins => "Every {$mins} minutes"])
+                                ->all();
+                            $selectedInterval = (int) old('reservation_slot_interval_minutes', $slotIntervalMinutes);
+                            $selectedIntervalLabel = $intervalOptions[$selectedInterval] ?? 'Every 30 minutes';
+                        @endphp
+                        <label id="reservation_slot_interval_label" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            Time Slot Interval
+                        </label>
+                        <div class="relative" data-orange-select>
+                            <input id="reservation_slot_interval_minutes" type="hidden" name="reservation_slot_interval_minutes" value="{{ $selectedInterval }}" data-orange-select-input>
+                            <button
+                                type="button"
+                                aria-labelledby="reservation_slot_interval_label"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                data-orange-select-trigger
+                                class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-left text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                            >
+                                <span class="truncate" data-orange-select-label>{{ $selectedIntervalLabel }}</span>
+                                <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div
+                                role="listbox"
+                                data-orange-select-menu
+                                class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95"
+                            >
+                                @foreach ($intervalOptions as $optVal => $optText)
+                                    @php $isOptActive = $selectedInterval === (int) $optVal; @endphp
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        data-orange-select-option="{{ $optVal }}"
+                                        data-orange-select-text="{{ $optText }}"
+                                        aria-selected="{{ $isOptActive ? 'true' : 'false' }}"
+                                        class="{{ ! $loop->first ? 'mt-0.5 ' : '' }}flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition {{ $isOptActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
+                                    >
+                                        <span>{{ $optText }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
                         </div>
                     </div>
-                </div>
-
-                <div>
-                    <label for="reservation_deposit_amount" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                        Base / Default Deposit Amount (MMK)
-                    </label>
-                    <input
-                        id="reservation_deposit_amount"
-                        name="reservation_deposit_amount"
-                        type="number"
-                        step="1"
-                        min="0"
-                        value="{{ old('reservation_deposit_amount', number_format($depositAmount, 0, '.', '')) }}"
-                        required
-                        class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
-                    >
                 </div>
 
                 <div>
@@ -198,6 +207,36 @@
                     </div>
                 </div>
 
+                <div class="sm:col-span-2 grid gap-4 rounded-2xl border border-stone-200/70 bg-white/50 p-4 sm:grid-cols-2 dark:border-stone-700/70 dark:bg-stone-800/40">
+                    <label class="flex cursor-pointer items-center justify-between gap-4">
+                        <div>
+                            <span class="block text-sm font-semibold text-stone-800 dark:text-stone-100">Use Fallback Deposit When No Rule Matches</span>
+                            <span class="block text-xs text-stone-500 dark:text-stone-400">Specific party-size + duration rules always take priority. Only used if 0 active rules match.</span>
+                        </div>
+                        <input
+                            type="checkbox"
+                            name="reservation_fallback_deposit_enabled"
+                            value="1"
+                            @checked(old('reservation_fallback_deposit_enabled', $fallbackDepositEnabled))
+                            class="h-5 w-5 shrink-0 rounded border-stone-300 text-orange-600 focus:ring-orange-500"
+                        >
+                    </label>
+                    <div>
+                        <label for="reservation_fallback_deposit_amount" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            Fallback Deposit Amount (MMK)
+                        </label>
+                        <input
+                            id="reservation_fallback_deposit_amount"
+                            name="reservation_fallback_deposit_amount"
+                            type="number"
+                            min="0"
+                            step="1"
+                            value="{{ old('reservation_fallback_deposit_amount', number_format((float) $fallbackDepositAmount, 0, '.', '')) }}"
+                            class="w-full rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                        >
+                    </div>
+                </div>
+
                 <div class="sm:col-span-2">
                     <label for="reservation_cancellation_policy" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         Cancellation &amp; No-Show Policy
@@ -234,11 +273,23 @@
                 </span>
             </div>
 
-            <form method="POST" action="{{ route('admin.settings.reservations.rules.store') }}" class="grid gap-3 rounded-2xl border border-stone-200/70 bg-white/50 p-4 sm:grid-cols-6 dark:border-stone-700/70 dark:bg-stone-800/40">
+            @if (! empty($coverageGaps['uncovered_ranges']))
+                <div role="status" class="rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+                    <p class="font-bold">Coverage Gap Notice (Default {{ $coverageGaps['default_duration'] }} min · Max Table Capacity {{ $coverageGaps['max_capacity'] }})</p>
+                    <p class="mt-1">
+                        No active deposit rule covers: <span class="font-semibold">{{ implode(', ', $coverageGaps['uncovered_ranges']) }}</span>.
+                        {{ $fallbackDepositEnabled
+                            ? 'Bookings for these sizes will use your Fallback Deposit (' . number_format((float) $fallbackDepositAmount, 0) . ' MMK) until you add specific rules.'
+                            : 'Customers with these party sizes will be blocked at ' . $coverageGaps['default_duration'] . ' min unless you add rules or enable Fallback Deposit above.' }}
+                    </p>
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.settings.reservations.rules.store') }}" class="grid gap-3 rounded-2xl border border-stone-200/70 bg-white/50 p-4 sm:grid-cols-7 dark:border-stone-700/70 dark:bg-stone-800/40">
                 @csrf
                 <div class="sm:col-span-2">
                     <label for="rule_label" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Label (Optional)</label>
-                    <input id="rule_label" name="label" type="text" maxlength="120" value="{{ old('label') }}" placeholder="e.g. Small Party 90m"
+                    <input id="rule_label" name="label" type="text" maxlength="120" value="{{ old('label') }}" placeholder="e.g. Small Party 1-2h"
                         class="w-full rounded-xl border border-stone-300/80 bg-white/85 px-3 py-2 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                 </div>
                 <div>
@@ -252,8 +303,13 @@
                         class="w-full rounded-xl border border-stone-300/80 bg-white/85 px-3 py-2 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                 </div>
                 <div>
-                    <label for="rule_dur" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Duration (Min)</label>
-                    <input id="rule_dur" name="duration_minutes" type="number" min="30" max="360" value="{{ old('duration_minutes', 90) }}" required
+                    <label for="rule_min_dur" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Min Dur (Min)</label>
+                    <input id="rule_min_dur" name="min_duration_minutes" type="number" min="30" max="360" value="{{ old('min_duration_minutes', 60) }}" required
+                        class="w-full rounded-xl border border-stone-300/80 bg-white/85 px-3 py-2 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
+                </div>
+                <div>
+                    <label for="rule_max_dur" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">Max Dur (Min)</label>
+                    <input id="rule_max_dur" name="max_duration_minutes" type="number" min="30" max="360" value="{{ old('max_duration_minutes', 120) }}" required
                         class="w-full rounded-xl border border-stone-300/80 bg-white/85 px-3 py-2 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                 </div>
                 <div>
@@ -261,7 +317,7 @@
                     <input id="rule_amt" name="deposit_amount" type="number" min="0" step="1" value="{{ old('deposit_amount', 10000) }}" required
                         class="w-full rounded-xl border border-stone-300/80 bg-white/85 px-3 py-2 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                 </div>
-                <div class="sm:col-span-6 flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="sm:col-span-7 flex flex-wrap items-center justify-between gap-2 pt-1">
                     <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-200">
                         <input type="checkbox" name="is_active" value="1" checked class="h-4 w-4 rounded border-stone-300 text-orange-600 focus:ring-orange-500">
                         <span>Active</span>
@@ -273,7 +329,7 @@
             <div class="space-y-2.5">
                 @forelse ($depositRules as $rule)
                     <div class="admin-glass-subcard flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between">
-                        <form method="POST" action="{{ route('admin.settings.reservations.rules.update', $rule) }}" class="grid flex-1 gap-2 sm:grid-cols-6 items-center">
+                        <form method="POST" action="{{ route('admin.settings.reservations.rules.update', $rule) }}" class="grid flex-1 gap-2 sm:grid-cols-7 items-center">
                             @csrf
                             @method('PATCH')
                             <input type="text" name="label" value="{{ $rule->label }}" maxlength="120" placeholder="Rule label"
@@ -282,7 +338,9 @@
                                 class="rounded-lg border border-stone-300/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                             <input type="number" name="max_party_size" min="1" max="50" value="{{ $rule->max_party_size }}" required title="Max guests"
                                 class="rounded-lg border border-stone-300/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
-                            <input type="number" name="duration_minutes" min="30" max="360" value="{{ $rule->duration_minutes }}" required title="Duration (min)"
+                            <input type="number" name="min_duration_minutes" min="30" max="360" value="{{ $rule->min_duration_minutes ?: $rule->duration_minutes }}" required title="Min duration (min)"
+                                class="rounded-lg border border-stone-300/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
+                            <input type="number" name="max_duration_minutes" min="30" max="360" value="{{ $rule->max_duration_minutes ?: $rule->duration_minutes }}" required title="Max duration (min)"
                                 class="rounded-lg border border-stone-300/80 bg-white/85 px-2.5 py-1.5 text-xs font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-900/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400">
                             <div class="flex items-center gap-1.5">
                                 <input type="number" name="deposit_amount" min="0" step="1" value="{{ number_format((float) $rule->deposit_amount, 0, '.', '') }}" required title="Deposit (MMK)"

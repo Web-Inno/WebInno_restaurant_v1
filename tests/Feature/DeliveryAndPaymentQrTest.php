@@ -236,6 +236,7 @@ class DeliveryAndPaymentQrTest extends TestCase
         ])->assertUnprocessable();
 
         // Valid delivery order ($10.00 items + $2.50 fee = $12.50)
+        Storage::fake('public');
         $this->postJson(route('orders.store'), [
             'order_type' => 'delivery',
             'customer_name' => 'Test User',
@@ -243,7 +244,8 @@ class DeliveryAndPaymentQrTest extends TestCase
             'delivery_area_id' => $area->id,
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => '33445566',
+            'payment_reference' => '334455',
+            'payment_proof' => UploadedFile::fake()->image('proof.png'),
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertCreated()
             ->assertJsonPath('delivery_fee', '2.50')
@@ -257,7 +259,7 @@ class DeliveryAndPaymentQrTest extends TestCase
             'delivery_area_id' => $area->id,
             'delivery_address' => 'Yangon',
             'payment_method' => 'mmqr',
-            'payment_reference' => '33445566',
+            'payment_reference' => '334455',
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertUnprocessable()
             ->assertJsonValidationErrors(['payment_reference']);

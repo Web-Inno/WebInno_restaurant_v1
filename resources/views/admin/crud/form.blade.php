@@ -5,7 +5,7 @@
 @section('page-subtitle', $record ? "Update {$title} #{$record->id}" : "Add a new " . strtolower($title) . ' record')
 
 @section('content')
-    <div class="mx-auto max-w-4xl">
+    <div class="w-full">
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <a
                 href="{{ route("admin.{$resource}") }}"
@@ -216,7 +216,7 @@
                             </label>
 
                             @if ($field['type'] === 'textarea')
-                                <textarea id="{{ $name }}" name="{{ $name }}" rows="4"
+                                <textarea id="{{ $name }}" name="{{ $name }}" rows="3"
                                     class="{{ $inputClasses }}"
                                     @required($field['required'] ?? false)>{{ $value }}</textarea>
                             @elseif ($field['type'] === 'file')
@@ -255,43 +255,43 @@
                                         data-ss-trigger
                                         aria-haspopup="listbox"
                                         aria-expanded="false"
-                                        class="flex w-full items-center justify-between rounded-xl border border-stone-300/80 bg-white/75 px-3.5 py-2.5 text-left text-sm text-stone-800 backdrop-blur transition hover:border-stone-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100 dark:hover:border-stone-600"
+                                        class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-left text-sm font-medium text-stone-900 backdrop-blur outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
                                     >
-                                        <span data-ss-label class="{{ filled($value) ? 'text-stone-900 dark:text-stone-100' : 'text-stone-400 dark:text-stone-500' }}">{{ $selectedLabel }}</span>
-                                        <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <span data-ss-label class="truncate {{ filled($value) ? 'text-stone-900 dark:text-stone-100' : 'text-stone-400 dark:text-stone-500' }}">{{ $selectedLabel }}</span>
+                                        <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-ss-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                         </svg>
                                     </button>
 
-                                    <div data-ss-panel class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-xl border border-stone-200/80 bg-white/95 shadow-xl backdrop-blur-xl dark:border-stone-700 dark:bg-stone-900/95" role="listbox">
-                                        <div class="border-b border-stone-100 p-2 dark:border-stone-800">
+                                    <div data-ss-panel class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95" role="listbox">
+                                        <div class="border-b border-orange-100/80 p-2 dark:border-stone-800">
                                             <input
                                                 type="search"
                                                 data-ss-search
                                                 placeholder="Search {{ strtolower($field['label']) }}..."
-                                                class="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-sm text-stone-800 outline-none focus:border-orange-400 focus:bg-white dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"
+                                                class="w-full rounded-xl border border-stone-200 bg-stone-50/90 px-3 py-1.5 text-sm text-stone-800 outline-none focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500"
                                             >
                                         </div>
-                                        <ul class="max-h-56 overflow-y-auto p-1" data-ss-list>
+                                        <ul class="max-h-56 overflow-y-auto p-1.5" data-ss-list>
                                             @if ($field['nullable'] ?? false)
                                                 <li data-ss-option-item data-ss-text="no category none">
                                                     <button
                                                         type="button"
                                                         data-ss-option=""
                                                         data-ss-option-label="{{ $field['placeholder'] ?? 'No category' }}"
-                                                        class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-stone-500 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-800"
+                                                        class="flex w-full items-center rounded-xl px-3 py-2 text-left text-sm transition {{ blank($value) ? 'bg-orange-500 font-semibold text-white' : 'text-stone-500 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-400 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
                                                     >
                                                         No category
                                                     </button>
                                                 </li>
                                             @endif
                                             @foreach ($field['options'] as $optionValue => $optionLabel)
-                                                <li data-ss-option-item data-ss-text="{{ strtolower((string) $optionLabel) }}">
+                                                <li data-ss-option-item data-ss-text="{{ strtolower((string) $optionLabel) }}" class="mt-0.5">
                                                     <button
                                                         type="button"
                                                         data-ss-option="{{ $optionValue }}"
                                                         data-ss-option-label="{{ $optionLabel }}"
-                                                        class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition {{ (string) $value === (string) $optionValue ? 'bg-orange-50 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300' : 'text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800' }}"
+                                                        class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition {{ (string) $value === (string) $optionValue ? 'bg-orange-500 font-semibold text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
                                                     >
                                                         <span>{{ $optionLabel }}</span>
                                                     </button>
@@ -316,20 +316,50 @@
                                     <span>{{ $field['label'] }}</span>
                                 </label>
                             @elseif ($field['type'] === 'select')
-                                <select id="{{ $name }}" name="{{ $name }}" class="{{ $inputClasses }}">
-                                    @if ($field['nullable'] ?? false)
-                                        <option value="">No table</option>
-                                    @endif
-                                    @foreach ($field['options'] as $optionValue => $optionLabel)
-                                        <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
-                                    @endforeach
-                                </select>
+                                @php
+                                    $selectOptions = ($field['nullable'] ?? false)
+                                        ? (['' => 'No table'] + $field['options'])
+                                        : $field['options'];
+                                    $selectedOptLabel = $selectOptions[$value] ?? (reset($selectOptions) ?: 'Select...');
+                                @endphp
+                                <div class="relative" data-admin-orange-select>
+                                    <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}" data-os-input>
+                                    <button
+                                        type="button"
+                                        data-os-trigger
+                                        aria-haspopup="listbox"
+                                        aria-expanded="false"
+                                        class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-300/80 bg-white/80 px-3.5 py-2.5 text-left text-sm font-medium text-stone-900 backdrop-blur outline-none transition hover:border-orange-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-100 dark:hover:border-orange-500/40 dark:focus:border-orange-400"
+                                    >
+                                        <span data-os-label class="truncate">{{ $selectedOptLabel }}</span>
+                                        <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-os-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                    <div data-os-panel role="listbox" class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl dark:border-orange-500/25 dark:bg-stone-900/95">
+                                        <ul class="max-h-56 overflow-y-auto">
+                                            @foreach ($selectOptions as $optionValue => $optionLabel)
+                                                <li class="{{ ! $loop->first ? 'mt-0.5' : '' }}">
+                                                    <button
+                                                        type="button"
+                                                        data-os-option="{{ $optionValue }}"
+                                                        data-os-option-label="{{ $optionLabel }}"
+                                                        class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition {{ (string) $value === (string) $optionValue ? 'bg-orange-500 font-semibold text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300' }}"
+                                                    >
+                                                        <span>{{ $optionLabel }}</span>
+                                                    </button>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                </div>
                             @else
                                 <input id="{{ $name }}" name="{{ $name }}" type="{{ $field['type'] }}"
                                     value="{{ $value }}" class="{{ $inputClasses }}"
                                     @required($field['required'] ?? false)
                                     @if (isset($field['step'])) step="{{ $field['step'] }}" @endif
-                                    @if (isset($field['min'])) min="{{ $field['min'] }}" @endif>
+                                    @if (isset($field['min'])) min="{{ $field['min'] }}" @endif
+                                    @if (isset($field['max'])) max="{{ $field['max'] }}" @endif>
                             @endif
                         @endif
                         @error($name)
@@ -446,6 +476,7 @@
                 const label = wrapper.querySelector('[data-ss-label]');
                 const panel = wrapper.querySelector('[data-ss-panel]');
                 const search = wrapper.querySelector('[data-ss-search]');
+                const chevron = wrapper.querySelector('[data-ss-chevron]');
                 const items = Array.from(wrapper.querySelectorAll('[data-ss-option-item]'));
                 const empty = wrapper.querySelector('[data-ss-empty]');
 
@@ -466,12 +497,14 @@
                 const closePanel = () => {
                     panel.classList.add('hidden');
                     trigger.setAttribute('aria-expanded', 'false');
+                    chevron?.classList.remove('rotate-180');
                 };
 
                 trigger.addEventListener('click', () => {
                     const isHidden = panel.classList.contains('hidden');
                     panel.classList.toggle('hidden', !isHidden);
                     trigger.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    chevron?.classList.toggle('rotate-180', isHidden);
                     if (isHidden && search) {
                         search.value = '';
                         filterItems('');
@@ -494,10 +527,10 @@
                         : 'text-stone-400 dark:text-stone-500';
 
                     wrapper.querySelectorAll('[data-ss-option]').forEach((btn) => {
-                        const active = btn === opt && val !== '';
+                        const active = btn === opt;
                         btn.className = active
-                            ? 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition bg-orange-50 font-semibold text-orange-700 dark:bg-orange-950/60 dark:text-orange-300'
-                            : 'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800';
+                            ? 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition bg-orange-500 font-semibold text-white'
+                            : 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
                     });
 
                     closePanel();
@@ -507,6 +540,52 @@
                     if (!wrapper.contains(event.target)) {
                         closePanel();
                     }
+                });
+
+                document.addEventListener('keydown', (event) => {
+                    if (event.key === 'Escape') closePanel();
+                });
+            });
+
+            document.querySelectorAll('[data-admin-orange-select]').forEach((wrapper) => {
+                const input = wrapper.querySelector('[data-os-input]');
+                const trigger = wrapper.querySelector('[data-os-trigger]');
+                const label = wrapper.querySelector('[data-os-label]');
+                const panel = wrapper.querySelector('[data-os-panel]');
+                const chevron = wrapper.querySelector('[data-os-chevron]');
+                if (!input || !trigger || !label || !panel) return;
+
+                const closePanel = () => {
+                    panel.classList.add('hidden');
+                    trigger.setAttribute('aria-expanded', 'false');
+                    chevron?.classList.remove('rotate-180');
+                };
+
+                trigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isHidden = panel.classList.contains('hidden');
+                    panel.classList.toggle('hidden', !isHidden);
+                    trigger.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    chevron?.classList.toggle('rotate-180', isHidden);
+                });
+
+                wrapper.addEventListener('click', (event) => {
+                    const opt = event.target.closest('[data-os-option]');
+                    if (!opt) return;
+                    const val = opt.dataset.osOption ?? '';
+                    input.value = val;
+                    label.textContent = opt.dataset.osOptionLabel || '';
+                    wrapper.querySelectorAll('[data-os-option]').forEach((btn) => {
+                        const active = btn === opt;
+                        btn.className = active
+                            ? 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition bg-orange-500 font-semibold text-white'
+                            : 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
+                    });
+                    closePanel();
+                });
+
+                document.addEventListener('click', (event) => {
+                    if (!wrapper.contains(event.target)) closePanel();
                 });
 
                 document.addEventListener('keydown', (event) => {

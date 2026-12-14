@@ -267,6 +267,75 @@
         @endif
     </section>
 
+    {{-- Reservations & Deposits in Period --}}
+    <section class="admin-glass-card mt-6 overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/70 px-5 py-4 dark:border-stone-800">
+            <div>
+                <h2 class="text-base font-bold text-stone-900 dark:text-white">Reservations &amp; Deposits in Period</h2>
+                <p class="text-xs text-stone-500 dark:text-stone-400">
+                    {{ $reservationSummary['total'] }} bookings · {{ $reservationSummary['total_guests'] }} guests ·
+                    Net deposits: <span class="font-semibold text-orange-600 dark:text-orange-400">{{ number_format($reservationSummary['net_deposits'], 0) }} MMK</span>
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs">
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    {{ $reservationSummary['confirmed_or_completed'] }} confirmed/completed
+                </span>
+                <span class="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                    {{ $reservationSummary['pending_review'] }} awaiting review
+                </span>
+                <span class="rounded-full bg-rose-50 px-2.5 py-1 font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                    {{ $reservationSummary['cancelled_or_rejected'] }} cancelled/no-show
+                </span>
+            </div>
+        </div>
+
+        @if ($reservations->isEmpty())
+            <p class="p-5 text-sm text-stone-500 dark:text-stone-400">No reservations scheduled in this period.</p>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[680px] text-left text-sm">
+                    <thead class="admin-table-head">
+                        <tr>
+                            <th class="px-5 py-3.5">Booking Ref</th>
+                            <th class="px-5 py-3.5">Guest</th>
+                            <th class="px-5 py-3.5">Table &amp; Party</th>
+                            <th class="px-5 py-3.5">Time Slot</th>
+                            <th class="px-5 py-3.5">Status</th>
+                            <th class="px-5 py-3.5 text-right">Deposit</th>
+                        </tr>
+                    </thead>
+                    <tbody class="admin-table-body">
+                        @foreach ($reservations as $res)
+                            <tr class="admin-table-row">
+                                <td class="px-5 py-3 font-medium text-stone-900 dark:text-stone-100">
+                                    <a href="{{ route('admin.reservations.show', $res) }}" class="hover:text-orange-600 hover:underline dark:hover:text-orange-400">
+                                        {{ $res->booking_reference }}
+                                    </a>
+                                </td>
+                                <td class="px-5 py-3 text-stone-700 dark:text-stone-200">
+                                    <div>{{ $res->customer_name }}</div>
+                                    <div class="text-xs text-stone-500 dark:text-stone-400">{{ $res->customer_phone }}</div>
+                                </td>
+                                <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $res->tablesLabel() }} · {{ $res->party_size }} guests</td>
+                                <td class="px-5 py-3 text-stone-600 dark:text-stone-300">{{ $res->start_time?->format('Y-m-d g:i A') }}</td>
+                                <td class="px-5 py-3">
+                                    <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                                        {{ $res->statusLabel() }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3 text-right">
+                                    <div class="font-semibold text-stone-900 dark:text-white">{{ number_format((float) $res->deposit_amount, 0) }} MMK</div>
+                                    <div class="text-xs text-stone-500 dark:text-stone-400">{{ $res->depositStatusLabel() }}</div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
     <script>
         (function () {
             const container = document.getElementById('financial-line-chart');
