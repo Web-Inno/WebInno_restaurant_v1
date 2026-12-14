@@ -81,14 +81,43 @@
             <div></div>
         @endif
 
-        @if ($resource !== 'orders')
-            <a href="{{ route("admin.{$resource}.create") }}" class="admin-btn-primary h-auto px-4 py-2.5 text-sm">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                Create {{ strtolower($title) }}
-            </a>
-        @endif
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($resource === 'menus')
+                <div class="inline-flex items-center rounded-xl border border-stone-200/80 bg-white/80 p-1 backdrop-blur dark:border-stone-700/70 dark:bg-stone-900/80" role="group" aria-label="Menu layout view">
+                    <button
+                        type="button"
+                        data-menu-view-btn="table"
+                        aria-pressed="true"
+                        class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition bg-orange-500 text-white shadow-sm"
+                    >
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                        <span>Table</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-menu-view-btn="grid"
+                        aria-pressed="false"
+                        class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition text-stone-600 hover:text-orange-600 dark:text-stone-300 dark:hover:text-orange-300"
+                    >
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+                        </svg>
+                        <span>Grid</span>
+                    </button>
+                </div>
+            @endif
+
+            @if ($resource !== 'orders')
+                <a href="{{ route("admin.{$resource}.create") }}" class="admin-btn-primary h-auto px-4 py-2.5 text-sm">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Create {{ strtolower($title) }}
+                </a>
+            @endif
+        </div>
     </div>
 
     @if (session('success'))
@@ -113,11 +142,17 @@
             @endif
         </div>
     @else
-        <div class="admin-glass-card overflow-hidden">
+        <x-admin-batch-bar :action="route('admin.' . $resource . '.batch-destroy')" :entity-label="strtolower($title)" />
+
+        <div class="admin-glass-card overflow-hidden" @if ($resource === 'menus') id="admin-menus-table-view" @endif>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[680px] text-left text-sm">
                     <thead class="admin-table-head">
                         <tr>
+                            <th scope="col" class="w-10 px-4 py-3.5">
+                                <input type="checkbox" id="admin-batch-select-all" aria-label="Select all records"
+                                    class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 dark:border-stone-600 dark:bg-stone-800">
+                            </th>
                             @foreach ($columns as $label)
                                 <th scope="col" class="px-5 py-3.5">{{ $label }}</th>
                             @endforeach
@@ -126,7 +161,21 @@
                     </thead>
                     <tbody class="admin-table-body">
                         @foreach ($records as $record)
+                            @php
+                                $disableBatchSelect = $resource === 'users' && (int) $record->id === (int) auth()->id();
+                            @endphp
                             <tr class="admin-table-row">
+                                <td class="w-10 px-4 py-3.5">
+                                    <input
+                                        type="checkbox"
+                                        data-batch-checkbox
+                                        value="{{ $record->id }}"
+                                        aria-label="Select {{ strtolower($title) }} #{{ $record->id }}"
+                                        @disabled($disableBatchSelect)
+                                        @if ($disableBatchSelect) title="You cannot delete your own active account" @endif
+                                        class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-600 dark:bg-stone-800"
+                                    >
+                                </td>
                                 @foreach ($columns as $key => $label)
                                     <td class="px-5 py-3.5 text-slate-700 dark:text-slate-200">
                                         @if ($resource === 'orders' && $key === 'order_number')
@@ -460,9 +509,37 @@
                                                 <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">{{ $record->stock_quantity }}</span>
                                             @endif
                                         @elseif ($key === 'is_available')
-                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $record->is_available ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' }}">
-                                                {{ $record->is_available ? 'Available' : 'Hidden' }}
-                                            </span>
+                                            @if ($resource === 'menus')
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    data-menu-availability-toggle
+                                                    data-menu-id="{{ $record->id }}"
+                                                    data-url="{{ route('admin.menus.toggle-availability', $record->id) }}"
+                                                    data-available="{{ $record->is_available ? '1' : '0' }}"
+                                                    title="Click to toggle availability"
+                                                    aria-checked="{{ $record->is_available ? 'true' : 'false' }}"
+                                                    class="inline-flex cursor-pointer items-center gap-2.5 rounded-full py-0.5 pr-1 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                                                >
+                                                    <span
+                                                        data-availability-track
+                                                        class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 {{ $record->is_available ? 'bg-emerald-500' : 'bg-stone-300 dark:bg-stone-700' }}"
+                                                    >
+                                                        <span
+                                                            data-availability-knob
+                                                            class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 {{ $record->is_available ? 'translate-x-4' : 'translate-x-0.5' }}"
+                                                        ></span>
+                                                    </span>
+                                                    <span
+                                                        data-availability-label
+                                                        class="{{ $record->is_available ? 'text-emerald-700 dark:text-emerald-300' : 'text-stone-500 dark:text-stone-400' }}"
+                                                    >{{ $record->is_available ? 'Available' : 'Hidden' }}</span>
+                                                </button>
+                                            @else
+                                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $record->is_available ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' }}">
+                                                    {{ $record->is_available ? 'Available' : 'Hidden' }}
+                                                </span>
+                                            @endif
                                         @elseif ($key === 'price' || $key === 'subtotal')
                                             <span class="font-semibold text-slate-900 dark:text-white">{{ number_format((float) $record->{$key}, 0) }} MMK</span>
                                         @else
@@ -497,6 +574,120 @@
                 </table>
             </div>
         </div>
+
+        @if ($resource === 'menus')
+            <div id="admin-menus-grid-view" class="hidden grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                @foreach ($records as $record)
+                    @php
+                        $rawImg = trim((string) ($record->image_url ?? ''));
+                        $gridImageUrl = null;
+                        if ($rawImg !== '') {
+                            $gridImageUrl = str_starts_with($rawImg, 'http://')
+                                || str_starts_with($rawImg, 'https://')
+                                || str_starts_with($rawImg, '//')
+                                || str_starts_with($rawImg, 'data:')
+                                ? $rawImg
+                                : (str_starts_with($rawImg, '/')
+                                    ? asset(ltrim($rawImg, '/'))
+                                    : asset(str_starts_with($rawImg, 'storage/') ? $rawImg : 'storage/' . ltrim($rawImg, '/')));
+                        }
+                    @endphp
+                    <article class="admin-glass-card flex flex-col overflow-hidden">
+                        <div class="relative aspect-[16/10] w-full overflow-hidden bg-stone-100 dark:bg-stone-800/80">
+                            @if ($gridImageUrl)
+                                <img src="{{ $gridImageUrl }}" alt="{{ $record->name }}" class="h-full w-full object-cover">
+                            @else
+                                <div class="flex h-full w-full items-center justify-center text-xs font-medium text-stone-400 dark:text-stone-500">
+                                    No image
+                                </div>
+                            @endif
+
+                            @if (filled($record->category))
+                                <span class="absolute left-11 top-3 rounded-full bg-stone-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur">
+                                    {{ $record->category }}
+                                </span>
+                            @endif
+
+                            <label class="absolute left-3 top-3 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white/90 shadow-sm backdrop-blur dark:bg-stone-900/90" title="Select {{ $record->name }}">
+                                <input
+                                    type="checkbox"
+                                    data-batch-checkbox
+                                    value="{{ $record->id }}"
+                                    aria-label="Select {{ $record->name }}"
+                                    class="h-4 w-4 cursor-pointer rounded border-stone-300 text-orange-500 accent-orange-500 focus:ring-orange-500 dark:border-stone-600 dark:bg-stone-800"
+                                >
+                            </label>
+
+                            <span class="absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur {{ $record->stock_quantity === null ? 'bg-slate-900/75 text-slate-100' : ((int) $record->stock_quantity <= 0 ? 'bg-red-600/90 text-white' : ((int) $record->stock_quantity <= 5 ? 'bg-amber-500/90 text-white' : 'bg-emerald-600/90 text-white')) }}">
+                                @if ($record->stock_quantity === null)
+                                    Unlimited
+                                @elseif ((int) $record->stock_quantity <= 0)
+                                    Out of stock
+                                @else
+                                    {{ $record->stock_quantity }} in stock
+                                @endif
+                            </span>
+                        </div>
+
+                        <div class="flex flex-1 flex-col justify-between gap-3 p-4">
+                            <div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="line-clamp-1 text-sm font-bold text-slate-900 dark:text-white">{{ $record->name }}</h3>
+                                    <span class="shrink-0 text-sm font-extrabold text-orange-600 dark:text-orange-400">
+                                        {{ number_format((float) $record->price, 0) }} MMK
+                                    </span>
+                                </div>
+                                @if (filled($record->description))
+                                    <p class="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{{ $record->description }}</p>
+                                @endif
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 border-t border-stone-200/70 pt-3 dark:border-stone-800">
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    data-menu-availability-toggle
+                                    data-menu-id="{{ $record->id }}"
+                                    data-url="{{ route('admin.menus.toggle-availability', $record->id) }}"
+                                    data-available="{{ $record->is_available ? '1' : '0' }}"
+                                    title="Click to toggle availability"
+                                    aria-checked="{{ $record->is_available ? 'true' : 'false' }}"
+                                    class="inline-flex cursor-pointer items-center gap-2 rounded-full py-0.5 pr-1 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+                                >
+                                    <span
+                                        data-availability-track
+                                        class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 {{ $record->is_available ? 'bg-emerald-500' : 'bg-stone-300 dark:bg-stone-700' }}"
+                                    >
+                                        <span
+                                            data-availability-knob
+                                            class="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 {{ $record->is_available ? 'translate-x-4' : 'translate-x-0.5' }}"
+                                        ></span>
+                                    </span>
+                                    <span
+                                        data-availability-label
+                                        class="{{ $record->is_available ? 'text-emerald-700 dark:text-emerald-300' : 'text-stone-500 dark:text-stone-400' }}"
+                                    >{{ $record->is_available ? 'Available' : 'Hidden' }}</span>
+                                </button>
+
+                                <div class="flex items-center gap-1.5">
+                                    <a href="{{ route('admin.menus.edit', $record->id) }}" class="admin-btn-neutral px-2.5 py-1.5 text-xs">
+                                        Edit
+                                    </a>
+                                    <form method="POST" action="{{ route('admin.menus.destroy', $record->id) }}" onsubmit="return confirm('Delete this menu item?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="admin-btn-danger px-2.5 py-1.5 text-xs">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+
         <div class="mt-4">{{ $records->links() }}</div>
     @endif
 
@@ -631,6 +822,119 @@
                     }
                 });
             });
+        </script>
+    @endif
+
+    @if ($resource === 'menus')
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const VIEW_STORAGE_KEY = 'admin_menus_view_mode';
+                const tableView = document.getElementById('admin-menus-table-view');
+                const gridView = document.getElementById('admin-menus-grid-view');
+                const viewButtons = Array.from(document.querySelectorAll('[data-menu-view-btn]'));
+                const ACTIVE_VIEW_CLS = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition bg-orange-500 text-white shadow-sm';
+                const INACTIVE_VIEW_CLS = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition text-stone-600 hover:text-orange-600 dark:text-stone-300 dark:hover:text-orange-300';
+
+                const applyMenuView = (mode) => {
+                    const isGrid = mode === 'grid';
+                    tableView?.classList.toggle('hidden', isGrid);
+                    gridView?.classList.toggle('hidden', !isGrid);
+                    viewButtons.forEach((btn) => {
+                        const active = btn.dataset.menuViewBtn === (isGrid ? 'grid' : 'table');
+                        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                        btn.className = active ? ACTIVE_VIEW_CLS : INACTIVE_VIEW_CLS;
+                    });
+                };
+
+                try {
+                    const savedMode = localStorage.getItem(VIEW_STORAGE_KEY);
+                    if (savedMode === 'grid' || savedMode === 'table') {
+                        applyMenuView(savedMode);
+                    }
+                } catch {}
+
+                viewButtons.forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const mode = btn.dataset.menuViewBtn === 'grid' ? 'grid' : 'table';
+                        applyMenuView(mode);
+                        try { localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch {}
+                    });
+                });
+
+                const syncAvailabilityButton = (targetBtn, isAvailable) => {
+                    targetBtn.dataset.available = isAvailable ? '1' : '0';
+                    targetBtn.setAttribute('aria-checked', isAvailable ? 'true' : 'false');
+
+                    const track = targetBtn.querySelector('[data-availability-track]');
+                    const knob = targetBtn.querySelector('[data-availability-knob]');
+                    const label = targetBtn.querySelector('[data-availability-label]');
+
+                    if (track) {
+                        track.className = `relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${isAvailable ? 'bg-emerald-500' : 'bg-stone-300 dark:bg-stone-700'}`;
+                    }
+                    if (knob) {
+                        knob.className = `inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ${isAvailable ? 'translate-x-4' : 'translate-x-0.5'}`;
+                    }
+                    if (label) {
+                        label.textContent = isAvailable ? 'Available' : 'Hidden';
+                        label.className = isAvailable ? 'text-emerald-700 dark:text-emerald-300' : 'text-stone-500 dark:text-stone-400';
+                    }
+                };
+
+                document.querySelectorAll('[data-menu-availability-toggle]').forEach((btn) => {
+                    btn.addEventListener('click', async () => {
+                        if (btn.disabled) return;
+                        const url = btn.dataset.url;
+                        const menuId = btn.dataset.menuId;
+                        if (!url) return;
+
+                        btn.disabled = true;
+                        btn.classList.add('opacity-60');
+
+                        try {
+                            const res = await fetch(url, {
+                                method: 'PATCH',
+                                headers: {
+                                    'X-CSRF-TOKEN': csrf,
+                                    'Accept': 'application/json',
+                                },
+                            });
+                            if (!res.ok) throw new Error('Toggle failed');
+                            const data = await res.json();
+                            const isAvailable = Boolean(data.is_available);
+
+                            if (menuId) {
+                                document.querySelectorAll(`[data-menu-availability-toggle][data-menu-id="${menuId}"]`).forEach((peer) => {
+                                    syncAvailabilityButton(peer, isAvailable);
+                                });
+                            } else {
+                                syncAvailabilityButton(btn, isAvailable);
+                            }
+                        } catch {
+                            btn.classList.remove('opacity-60');
+                        } finally {
+                            btn.disabled = false;
+                            btn.classList.remove('opacity-60');
+                        }
+                    });
+                });
+            });
+        </script>
+    @endif
+
+    @if ($resource === 'orders')
+        <script>
+            window.rmSubscribeAdminReload?.([
+                { type: 'private', channel: 'admin.orders', events: ['.order.updated', '.order.created'] },
+            ]);
+        </script>
+    @elseif ($resource === 'tables')
+        <script>
+            window.rmSubscribeAdminReload?.([
+                { type: 'public', channel: 'reservations.availability', events: ['.availability.changed'] },
+                { type: 'private', channel: 'admin.reservations', events: ['.reservation.updated'] },
+            ]);
         </script>
     @endif
 @endsection

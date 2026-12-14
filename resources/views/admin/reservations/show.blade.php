@@ -37,7 +37,7 @@
                 </div>
                 <div>
                     <dt class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Table &amp; Party Size</dt>
-                    <dd class="mt-0.5 font-semibold text-slate-900 dark:text-white">Table {{ $reservation->table?->name }} · {{ $reservation->party_size }} guests</dd>
+                    <dd class="mt-0.5 font-semibold text-slate-900 dark:text-white">{{ $reservation->tablesLabel() }} · {{ $reservation->party_size }} guests</dd>
                 </div>
                 <div>
                     <dt class="text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Time Slot</dt>
@@ -53,6 +53,19 @@
                     </dd>
                     @if ($reservation->deposit_rule_label)
                         <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Rule: {{ $reservation->deposit_rule_label }}</p>
+                    @endif
+                    @if ($reservation->deposit_payment_verified_at)
+                        <p class="mt-0.5 text-xs text-emerald-600 dark:text-emerald-400">
+                            Verified {{ number_format((float) $reservation->deposit_paid_amount, 0) }} MMK by {{ $reservation->depositPaymentVerifier?->name ?? 'Staff' }} · {{ $reservation->deposit_payment_verified_at->format('M j, g:i A') }}
+                        </p>
+                    @endif
+                    @if ($reservation->refunded_at)
+                        <p class="mt-0.5 text-xs text-sky-600 dark:text-sky-400">
+                            Refunded {{ number_format((float) ($reservation->deposit_refunded_amount ?? $reservation->deposit_amount), 0) }} MMK · {{ $reservation->refunded_at->format('M j, g:i A') }}
+                            @if ($reservation->refund_notes)
+                                ({{ $reservation->refund_notes }})
+                            @endif
+                        </p>
                     @endif
                 </div>
                 <div>
@@ -136,10 +149,27 @@
                 @endif
 
                 @if ($reservation->deposit_status === \App\Models\Reservation::DEPOSIT_REFUND_PENDING)
-                    <form method="POST" action="{{ route('admin.reservations.refund', $reservation) }}">
+                    <form method="POST" action="{{ route('admin.reservations.refund', $reservation) }}" class="flex flex-wrap items-center gap-2">
                         @csrf
+                        <input
+                            type="number"
+                            name="deposit_refunded_amount"
+                            min="0"
+                            max="{{ number_format((float) $reservation->deposit_amount, 0, '.', '') }}"
+                            step="1"
+                            value="{{ number_format((float) $reservation->deposit_amount, 0, '.', '') }}"
+                            title="Refund amount (MMK)"
+                            class="w-28 rounded-xl border border-stone-300/80 bg-white/75 px-3 py-2 text-xs text-stone-900 outline-none focus:border-orange-500 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100"
+                        >
+                        <input
+                            type="text"
+                            name="refund_notes"
+                            maxlength="500"
+                            placeholder="Refund note (optional)"
+                            class="w-44 rounded-xl border border-stone-300/80 bg-white/75 px-3 py-2 text-xs text-stone-900 outline-none focus:border-orange-500 dark:border-stone-700 dark:bg-stone-800/75 dark:text-stone-100"
+                        >
                         <button type="submit" class="admin-btn-info px-4 py-2 text-sm">
-                            Mark Deposit Refunded
+                            Record Refund
                         </button>
                     </form>
                 @endif
@@ -189,4 +219,10 @@
             @endif
         </section>
     </div>
+
+    <script>
+        window.rmSubscribeAdminReload?.([
+            { type: 'private', channel: 'admin.reservations', events: ['.reservation.updated'] },
+        ]);
+    </script>
 @endsection

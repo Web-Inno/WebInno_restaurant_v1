@@ -55,16 +55,6 @@
                     </div>
                 @endif
 
-                @if ($demoCode)
-                    <div class="px-4 py-3 mb-5 text-sm border rounded-xl border-amber-200 bg-amber-50 text-amber-900" role="note">
-                        <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Local / Demo Mail Fallback</p>
-                        <p class="mt-1">
-                            Use verification code:
-                            <span class="ml-1 inline-block rounded-md bg-white px-2 py-0.5 font-mono text-base font-extrabold tracking-widest text-orange-600 border border-amber-200">{{ $demoCode }}</span>
-                        </p>
-                    </div>
-                @endif
-
                 <form method="POST" action="{{ route('otp.verify.store') }}" class="space-y-5">
                     @csrf
 

@@ -24,9 +24,13 @@ class AdminReservationController extends Controller
         $search = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', '');
         $depositStatus = (string) $request->query('deposit_status', '');
-        $timeframe = (string) $request->query('timeframe', 'upcoming');
+        $timeframe = (string) $request->query('timeframe', 'all');
+        $sort = (string) $request->query('sort', 'latest');
+        if (! in_array($sort, ['latest', 'oldest', 'soonest', 'latest_slot'], true)) {
+            $sort = 'latest';
+        }
 
-        $reservations = Reservation::with(['table', 'session', 'reviewer', 'checkedInBy', 'refundedBy'])
+        $reservations = Reservation::with(['table', 'tables', 'session', 'reviewer', 'checkedInBy', 'refundedBy'])
             ->when($search !== '', fn (Builder $q) => $q->where(function (Builder $q) use ($search) {
                 $q->where('booking_reference', 'like', "%{$search}%")
                     ->orWhere('customer_name', 'like', "%{$search}%")
@@ -38,7 +42,10 @@ class AdminReservationController extends Controller
             ->when($timeframe === 'upcoming', fn (Builder $q) => $q->where('end_time', '>=', now()))
             ->when($timeframe === 'today', fn (Builder $q) => $q->whereDate('reservation_date', now()->toDateString()))
             ->when($timeframe === 'past', fn (Builder $q) => $q->where('end_time', '<', now()))
-            ->orderBy('start_time')
+            ->when($sort === 'latest', fn (Builder $q) => $q->orderByDesc('created_at')->orderByDesc('id'))
+            ->when($sort === 'oldest', fn (Builder $q) => $q->orderBy('created_at')->orderBy('id'))
+            ->when($sort === 'soonest', fn (Builder $q) => $q->orderBy('start_time')->orderByDesc('id'))
+            ->when($sort === 'latest_slot', fn (Builder $q) => $q->orderByDesc('start_time')->orderByDesc('id'))
             ->paginate(15)
             ->withQueryString();
 
@@ -50,6 +57,7 @@ class AdminReservationController extends Controller
             'status',
             'depositStatus',
             'timeframe',
+            'sort',
             'pendingCount'
         ));
     }
@@ -58,7 +66,7 @@ class AdminReservationController extends Controller
     {
         $service->expireStaleHolds();
         $reservation->refresh();
-        $reservation->load(['table', 'session.orders', 'reviewer', 'checkedInBy', 'refundedBy']);
+        $reservation->load(['table', 'tables', 'session.orders', 'reviewer', 'depositPaymentVerifier', 'checkedInBy', 'refundedBy']);
 
         return view('admin.reservations.show', compact('reservation'));
     }
@@ -67,7 +75,7 @@ class AdminReservationController extends Controller
     {
         $service->expireStaleHolds();
 
-        $reservation = Reservation::with(['table', 'session.orders', 'reviewer', 'checkedInBy', 'refundedBy'])
+        $reservation = Reservation::with(['table', 'tables', 'session.orders', 'reviewer', 'checkedInBy', 'refundedBy'])
             ->where('qr_token', $qrToken)
             ->firstOrFail();
 
@@ -87,15 +95,22 @@ class AdminReservationController extends Controller
                     throw new \RuntimeException('Only pending reservations can be accepted.');
                 }
 
-                $lockedTable = Table::where('id', $lockedReservation->table_id)->lockForUpdate()->firstOrFail();
-                if (! $service->isTableAvailable(
-                    $lockedTable,
-                    $lockedReservation->start_time,
-                    $lockedReservation->duration_minutes,
-                    $lockedReservation->buffer_minutes,
-                    $lockedReservation->id
-                )) {
-                    throw new \RuntimeException("Table {$lockedTable->name} is no longer available for this time slot.");
+                $assignedIds = $lockedReservation->tables()->pluck('tables.id')->all();
+                if (empty($assignedIds) && $lockedReservation->table_id) {
+                    $assignedIds = [$lockedReservation->table_id];
+                }
+
+                $lockedTables = Table::whereIn('id', $assignedIds)->orderBy('id')->lockForUpdate()->get();
+                foreach ($lockedTables as $lockedTable) {
+                    if (! $service->isTableAvailable(
+                        $lockedTable,
+                        $lockedReservation->start_time,
+                        $lockedReservation->duration_minutes,
+                        $lockedReservation->buffer_minutes,
+                        $lockedReservation->id
+                    )) {
+                        throw new \RuntimeException("Table {$lockedTable->name} is no longer available for this time slot.");
+                    }
                 }
 
                 $depositRequired = (float) $lockedReservation->deposit_amount > 0;
@@ -107,6 +122,9 @@ class AdminReservationController extends Controller
                 $lockedReservation->update([
                     'status' => Reservation::STATUS_CONFIRMED,
                     'deposit_status' => $depositRequired ? Reservation::DEPOSIT_PAID : Reservation::DEPOSIT_NOT_REQUIRED,
+                    'deposit_paid_amount' => $depositRequired ? $lockedReservation->deposit_amount : 0,
+                    'deposit_payment_verified_at' => $depositRequired ? now() : null,
+                    'deposit_payment_verified_by' => $depositRequired ? Auth::id() : null,
                     'qr_token' => Str::random(40),
                     'hold_expires_at' => null,
                     'reviewed_by' => Auth::id(),
@@ -133,6 +151,7 @@ class AdminReservationController extends Controller
         }
 
         $hadPayment = $reservation->deposit_status === Reservation::DEPOSIT_PAID
+            || (float) $reservation->deposit_paid_amount > 0
             || filled($reservation->payment_reference)
             || filled($reservation->payment_proof_path);
 
@@ -153,14 +172,30 @@ class AdminReservationController extends Controller
             ->with('success', "Reservation {$reservation->booking_reference} rejected and table slot released.");
     }
 
-    public function markRefunded(Reservation $reservation): RedirectResponse
+    public function markRefunded(Request $request, Reservation $reservation): RedirectResponse
     {
         if ($reservation->deposit_status !== Reservation::DEPOSIT_REFUND_PENDING) {
             return back()->withErrors(['refund' => 'Only deposits marked Refund Pending can be completed as Refunded.']);
         }
 
+        $maxRefundable = max(0.0, (float) $reservation->deposit_amount);
+        $data = $request->validate([
+            'deposit_refunded_amount' => ['nullable', 'numeric', 'min:0', "max:{$maxRefundable}"],
+            'refund_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $refundedAmount = isset($data['deposit_refunded_amount'])
+            ? (float) $data['deposit_refunded_amount']
+            : $maxRefundable;
+
+        $nextStatus = ($maxRefundable > 0 && $refundedAmount > 0 && $refundedAmount < $maxRefundable)
+            ? Reservation::DEPOSIT_PARTIALLY_REFUNDED
+            : Reservation::DEPOSIT_REFUNDED;
+
         $reservation->update([
-            'deposit_status' => Reservation::DEPOSIT_REFUNDED,
+            'deposit_status' => $nextStatus,
+            'deposit_refunded_amount' => number_format($refundedAmount, 2, '.', ''),
+            'refund_notes' => filled($data['refund_notes'] ?? null) ? trim($data['refund_notes']) : null,
             'refunded_by' => Auth::id(),
             'refunded_at' => now(),
         ]);
@@ -179,24 +214,32 @@ class AdminReservationController extends Controller
                     throw new \RuntimeException('Only confirmed reservations can be checked in.');
                 }
 
-                $lockedTable = Table::where('id', $lockedReservation->table_id)->lockForUpdate()->firstOrFail();
-                $existingActive = TableSession::where('table_id', $lockedTable->id)
-                    ->where('status', 'active')
-                    ->lockForUpdate()
-                    ->first();
+                $assignedIds = $lockedReservation->tables()->pluck('tables.id')->all();
+                if (empty($assignedIds) && $lockedReservation->table_id) {
+                    $assignedIds = [$lockedReservation->table_id];
+                }
 
-                if ($existingActive) {
-                    throw new \RuntimeException("Table {$lockedTable->name} still has an active dining session (#{$existingActive->id}). Close it before seating this reservation.");
+                $lockedTables = Table::whereIn('id', $assignedIds)->orderBy('id')->lockForUpdate()->get();
+                foreach ($lockedTables as $lockedTable) {
+                    $existingActive = TableSession::activeForTable($lockedTable->id, true);
+
+                    if ($existingActive) {
+                        throw new \RuntimeException("Table {$lockedTable->name} still has an active dining session (#{$existingActive->id}). Close it before seating this reservation.");
+                    }
                 }
 
                 $session = TableSession::create([
-                    'table_id' => $lockedTable->id,
+                    'table_id' => $lockedTables->first()->id,
+                    'reservation_id' => $lockedReservation->id,
                     'join_code' => TableSession::generateJoinCode(),
                     'status' => 'active',
                     'opened_at' => now(),
                 ]);
+                $session->tables()->sync($lockedTables->pluck('id')->all());
 
-                $lockedTable->update(['status' => 'occupied']);
+                foreach ($lockedTables as $lockedTable) {
+                    $lockedTable->update(['status' => 'occupied']);
+                }
 
                 $lockedReservation->update([
                     'status' => Reservation::STATUS_SEATED,
@@ -209,9 +252,11 @@ class AdminReservationController extends Controller
             return back()->withErrors(['check_in' => $e->getMessage()]);
         }
 
+        $reservation->load('tables');
+
         return redirect()
             ->route('admin.reservations.show', $reservation)
-            ->with('success', "Guest checked in! Table {$reservation->table->name} is now occupied with an active dining session.");
+            ->with('success', "Guest checked in! {$reservation->tablesLabel()} now occupied with an active dining session.");
     }
 
     public function complete(Reservation $reservation): RedirectResponse
@@ -220,10 +265,49 @@ class AdminReservationController extends Controller
             return back()->withErrors(['complete' => 'Only confirmed or seated reservations can be completed.']);
         }
 
-        $reservation->update([
-            'status' => Reservation::STATUS_COMPLETED,
-            'qr_token' => null,
-        ]);
+        DB::transaction(function () use ($reservation) {
+            $locked = Reservation::where('id', $reservation->id)->lockForUpdate()->firstOrFail();
+            $locked->update([
+                'status' => Reservation::STATUS_COMPLETED,
+                'qr_token' => null,
+            ]);
+
+            $activeSessions = TableSession::query()
+                ->where('status', 'active')
+                ->where(function ($q) use ($locked) {
+                    $q->where('reservation_id', $locked->id);
+                    if ($locked->table_session_id) {
+                        $q->orWhere('id', $locked->table_session_id);
+                    }
+                })
+                ->lockForUpdate()
+                ->get();
+
+            $tableIdsToReset = $locked->tables()->pluck('tables.id')->all();
+            if ($locked->table_id) {
+                $tableIdsToReset[] = $locked->table_id;
+            }
+
+            foreach ($activeSessions as $session) {
+                $tableIdsToReset = array_merge(
+                    $tableIdsToReset,
+                    $session->tables()->pluck('tables.id')->all(),
+                    $session->table_id ? [$session->table_id] : []
+                );
+                $session->update([
+                    'status' => 'closed',
+                    'closed_at' => now(),
+                    'closed_by' => Auth::id(),
+                ]);
+            }
+
+            $uniqueTableIds = array_values(array_unique(array_filter($tableIdsToReset)));
+            if (! empty($uniqueTableIds)) {
+                Table::whereIn('id', $uniqueTableIds)
+                    ->where('status', 'occupied')
+                    ->update(['status' => 'cleaning']);
+            }
+        });
 
         return redirect()
             ->route('admin.reservations.show', $reservation)
@@ -285,5 +369,46 @@ class AdminReservationController extends Controller
         return redirect()
             ->route('admin.reservations.index')
             ->with('success', "Reservation {$ref} deleted.");
+    }
+
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $reservations = Reservation::whereIn('id', $data['ids'])->get();
+        $deleted = 0;
+        $skippedActive = 0;
+
+        foreach ($reservations as $reservation) {
+            if (in_array($reservation->status, [Reservation::STATUS_CONFIRMED, Reservation::STATUS_SEATED], true)) {
+                $skippedActive++;
+                continue;
+            }
+
+            if ($reservation->payment_proof_path) {
+                Storage::disk('public')->delete($reservation->payment_proof_path);
+                \App\Support\PublicStorageMirror::delete($reservation->payment_proof_path);
+            }
+
+            $reservation->delete();
+            $deleted++;
+        }
+
+        if ($deleted === 0 && $skippedActive > 0) {
+            return back()->withErrors([
+                'delete' => 'Active confirmed or seated reservations cannot be deleted directly. Cancel or complete them first.',
+            ]);
+        }
+
+        $msg = $skippedActive > 0
+            ? "{$deleted} reservation(s) deleted. {$skippedActive} confirmed/seated reservation(s) skipped."
+            : "{$deleted} reservation(s) deleted.";
+
+        return redirect()
+            ->route('admin.reservations.index')
+            ->with('success', $msg);
     }
 }

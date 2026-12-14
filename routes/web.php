@@ -63,6 +63,20 @@ Route::get('/dashboard', function () {
 
 Route::get('/menus', [MenuController::class, 'index'])->name('menus.index');
 Route::resource('menus', MenuController::class)->only(['show']);
+Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:15,1')->name('orders.store');
+Route::get('/orders/lookup', [OrderController::class, 'lookup'])->name('orders.lookup');
+Route::view('/orders/history', 'pages.order-history')->name('orders.history');
+Route::get('/orders/{order:order_number}/status', [OrderController::class, 'status'])->name('orders.status');
+
+Route::get('/reserve', [ReservationController::class, 'create'])->name('reservations.create');
+Route::get('/reserve/availability', [ReservationController::class, 'availability'])->name('reservations.availability');
+Route::post('/reserve', [ReservationController::class, 'store'])->middleware('throttle:15,1')->name('reservations.store');
+Route::get('/reservations/lookup', [ReservationController::class, 'lookupForm'])->name('reservations.lookup');
+Route::view('/reservations/history', 'reservations.history')->name('reservations.history');
+Route::post('/reservations/lookup', [ReservationController::class, 'lookup'])->middleware('throttle:15,1')->name('reservations.lookup.submit');
+Route::get('/reservations/{token}', [ReservationController::class, 'show'])->name('reservations.show');
+Route::post('/reservations/{token}/deposit', [ReservationController::class, 'submitDeposit'])->middleware('throttle:10,1')->name('reservations.deposit');
+Route::post('/reservations/{token}/cancel', [ReservationController::class, 'cancel'])->name('reservations.cancel');
 
 // Customer order submission and order lookup.
 Route::post('/orders', [OrderController::class, 'store'])
@@ -132,9 +146,7 @@ Route::middleware(['auth', AdminMiddleware::class])
     ->whereNumber('id')
     ->group(function () {
 
-        Route::get('/', function () {
-            return view('admin.home');
-        })->name('home');
+        Route::get('/', fn () => redirect()->route('admin.dashboard'))->name('home');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])
             ->name('dashboard');
@@ -149,6 +161,8 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/menus', [MenuController::class, 'store'])->name('menus.store');
         Route::get('/menus/{id}/edit', [MenuController::class, 'edit'])->name('menus.edit');
         Route::put('/menus/{id}', [MenuController::class, 'update'])->name('menus.update');
+        Route::patch('/menus/{id}/toggle-availability', [MenuController::class, 'toggleAvailability'])->name('menus.toggle-availability');
+        Route::delete('/menus/batch', [MenuController::class, 'batchDestroy'])->name('menus.batch-destroy');
         Route::delete('/menus/{id}', [MenuController::class, 'destroy'])->name('menus.destroy');
 
         // Category management.
@@ -157,6 +171,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
         Route::get('/categories/{id}/edit', [CategoryController::class, 'edit'])->name('categories.edit');
         Route::put('/categories/{id}', [CategoryController::class, 'update'])->name('categories.update');
+        Route::delete('/categories/batch', [CategoryController::class, 'batchDestroy'])->name('categories.batch-destroy');
         Route::delete('/categories/{id}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
         // Table management.
@@ -171,7 +186,21 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::delete('/tables/{id}/blocks/{block}', [TableController::class, 'destroyBlock'])->name('tables.blocks.destroy');
         Route::post('/tables/{id}/close-session', [TableController::class, 'closeSession'])->name('tables.close-session');
         Route::get('/tables/{id}/edit', [TableController::class, 'edit'])->name('tables.edit');
+
+        Route::get('/reservations', [AdminReservationController::class, 'index'])->name('reservations.index');
+        Route::get('/reservations/scan/{qrToken}', [AdminReservationController::class, 'scanQr'])->name('reservations.checkin.scan');
+        Route::get('/reservations/{reservation}', [AdminReservationController::class, 'show'])->name('reservations.show');
+        Route::post('/reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])->name('reservations.accept');
+        Route::post('/reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
+        Route::post('/reservations/{reservation}/refund', [AdminReservationController::class, 'markRefunded'])->name('reservations.refund');
+        Route::post('/reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.checkin');
+        Route::post('/reservations/{reservation}/complete', [AdminReservationController::class, 'complete'])->name('reservations.complete');
+        Route::post('/reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])->name('reservations.no-show');
+        Route::post('/reservations/{reservation}/cancel', [AdminReservationController::class, 'cancel'])->name('reservations.cancel');
+        Route::delete('/reservations/batch', [AdminReservationController::class, 'batchDestroy'])->name('reservations.batch-destroy');
+        Route::delete('/reservations/{reservation}', [AdminReservationController::class, 'destroy'])->name('reservations.destroy');
         Route::put('/tables/{id}', [TableController::class, 'update'])->name('tables.update');
+        Route::delete('/tables/batch', [TableController::class, 'batchDestroy'])->name('tables.batch-destroy');
         Route::delete('/tables/{id}', [TableController::class, 'destroy'])->name('tables.destroy');
 
         // Reservation management.
@@ -205,6 +234,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::patch('/orders/{id}/collect-cash', [OrderController::class, 'collectCash'])->name('orders.collect-cash');
         Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->name('orders.edit');
         Route::put('/orders/{id}', [OrderController::class, 'update'])->name('orders.update');
+        Route::delete('/orders/batch', [OrderController::class, 'batchDestroy'])->name('orders.batch-destroy');
         Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->name('orders.destroy');
 
         // Customer CRM management.
@@ -257,6 +287,8 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::delete('/notifications/clear', [NotificationController::class, 'clearAll'])->name('notifications.clear');
+        Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
         Route::post('/notifications/preferences', [NotificationController::class, 'updatePreferences'])
             ->name('notifications.preferences.update');
 
@@ -266,6 +298,7 @@ Route::middleware(['auth', AdminMiddleware::class])
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/{id}/edit', [UserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/batch', [UserController::class, 'batchDestroy'])->name('users.batch-destroy');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 

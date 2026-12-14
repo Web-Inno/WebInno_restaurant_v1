@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Enable delivery, configure pricing, and manage deliverable areas')
 
 @section('content')
-    <div class="mx-auto w-full max-w-6xl space-y-6">
+    <div class="w-full space-y-6">
         @include('admin.settings._nav')
 
         {{-- Delivery Availability & Pricing --}}

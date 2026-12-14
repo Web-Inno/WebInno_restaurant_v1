@@ -103,6 +103,29 @@ class UserController extends Controller
         return redirect()->route('admin.users')->with('success', 'User deleted successfully.');
     }
 
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $ids = collect($data['ids'])->map(fn ($id) => (int) $id)->unique();
+        $skippedSelf = $ids->contains(Auth::id());
+        $deletableIds = $ids->reject(fn ($id) => $id === Auth::id())->values();
+
+        if ($deletableIds->isEmpty()) {
+            return redirect()->route('admin.users')->with('error', 'You cannot delete your own active account.');
+        }
+
+        $deleted = User::whereIn('id', $deletableIds->all())->delete();
+        $msg = $skippedSelf
+            ? "{$deleted} user(s) deleted. Your own active account was skipped."
+            : "{$deleted} user(s) deleted successfully.";
+
+        return redirect()->route('admin.users')->with('success', $msg);
+    }
+
     private function resourceForm(?User $record): View
     {
         $resource = 'users';

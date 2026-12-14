@@ -12,6 +12,12 @@ function escapeHtml(value) {
 function formatPrice(value) {
     const num = Number(value);
     const safe = Number.isFinite(num) ? num : 0;
+    const rounded = Math.round(safe * 100) / 100;
+    const formatted = rounded.toLocaleString('en-US', {
+        minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
+        maximumFractionDigits: 2,
+    });
+    return `${formatted} MMK`;
     return `$${safe.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
@@ -93,10 +99,25 @@ function initMenuApp() {
 
     const orderTypeEl = root.querySelector('[data-cart-order-type]');
     const paymentMethodEl = root.querySelector('[data-cart-payment-method]');
+    const paymentReferenceInputEl = root.querySelector('[data-cart-payment-reference]');
+    if (paymentReferenceInputEl) {
+        paymentReferenceInputEl.addEventListener('input', () => {
+            const sanitized = (paymentReferenceInputEl.value || '').replace(/\D+/g, '').slice(0, 6);
+            if (paymentReferenceInputEl.value !== sanitized) {
+                paymentReferenceInputEl.value = sanitized;
+            }
+        });
+    }
     const mmqrSectionEl = root.querySelector('[data-cart-mmqr-section]');
     const customerFieldsEl = root.querySelector('[data-cart-customer-fields]');
     const addressWrapperEl = root.querySelector('[data-cart-address-wrapper]');
     const minDeliveryHintEl = root.querySelector('[data-cart-min-delivery-hint]');
+
+    const ACTIVE_OPT_CLASS = 'flex w-full items-center justify-between rounded-xl bg-orange-500 px-3 py-2 text-left text-xs font-medium text-white transition';
+    const INACTIVE_OPT_CLASS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-stone-700 transition hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
+
+    const cartContainers = Array.from(root.querySelectorAll('[data-cart-container]'));
+    let cartStep = 1;
 
     function getActiveOrderType() {
         return tableToken ? 'dine_in' : (orderTypeEl?.value || 'delivery');
@@ -104,6 +125,49 @@ function initMenuApp() {
 
     function getActivePaymentMethod() {
         return tableToken ? (paymentMethodEl?.value || 'mmqr') : 'mmqr';
+    }
+
+    function setCartStep(step) {
+        cartStep = step === 2 && getActivePaymentMethod() === 'mmqr' ? 2 : 1;
+        const needsPayment = getActivePaymentMethod() === 'mmqr';
+
+        cartContainers.forEach((container) => {
+            const step1El = container.querySelector('[data-cart-step="1"]');
+            const step2El = container.querySelector('[data-cart-step="2"]');
+            const step1Actions = container.querySelector('[data-cart-step1-actions]');
+            const step2Actions = container.querySelector('[data-cart-step2-actions]');
+            const badgeEl = container.querySelector('[data-cart-step-badge]');
+            const nextBtn = container.querySelector('[data-cart-next]');
+            const summaryTitleEl = container.querySelector('[data-cart-step2-summary-title]');
+            const summaryMetaEl = container.querySelector('[data-cart-step2-summary-meta]');
+
+            step1El?.classList.toggle('hidden', cartStep !== 1);
+            step2El?.classList.toggle('hidden', cartStep !== 2);
+            step1Actions?.classList.toggle('hidden', cartStep !== 1);
+            step1Actions?.classList.toggle('flex', cartStep === 1);
+            step2Actions?.classList.toggle('hidden', cartStep !== 2);
+            step2Actions?.classList.toggle('flex', cartStep === 2);
+
+            if (badgeEl) {
+                badgeEl.textContent = !needsPayment
+                    ? 'Order'
+                    : (cartStep === 2 ? 'Step 2 of 2 · Payment' : 'Step 1 of 2 · Order');
+            }
+            if (nextBtn) {
+                nextBtn.textContent = !storeIsOpen
+                    ? 'Currently Closed'
+                    : (needsPayment ? 'Continue to Payment →' : 'Submit Order');
+            }
+            if (cartStep === 2) {
+                const typeLabel = getActiveOrderType() === 'delivery'
+                    ? 'Home Delivery'
+                    : (getActiveOrderType() === 'pickup' ? 'Counter Pickup' : 'Dine-In');
+                const qty = container.querySelector('[data-cart-total-qty]')?.textContent || '0';
+                const total = container.querySelector('[data-cart-total-price]')?.textContent || '0 MMK';
+                if (summaryTitleEl) summaryTitleEl.textContent = `${typeLabel} · ${qty} ${Number(qty) === 1 ? 'item' : 'items'}`;
+                if (summaryMetaEl) summaryMetaEl.textContent = `Amount to pay via MMQR: ${total}`;
+            }
+        });
     }
 
     function syncCheckoutFieldsVisibility() {
@@ -116,7 +180,55 @@ function initMenuApp() {
         if (mmqrSectionEl) {
             mmqrSectionEl.classList.toggle('hidden', getActivePaymentMethod() !== 'mmqr');
         }
+        setCartStep(cartStep);
     }
+
+    function applySavedSessionCode() {
+        if (!tableToken) return;
+        const containerEl = root.querySelector('[data-cart-container]');
+        const hasActiveSession = containerEl?.dataset?.hasActiveSession === '1';
+        const sessionCodeInput = root.querySelector('[data-cart-session-code]');
+        const sessionWrapper = root.querySelector('[data-cart-session-wrapper]');
+        const sessionHintEl = root.querySelector('[data-cart-session-hint]');
+
+        if (!hasActiveSession) {
+            try { window.localStorage.removeItem(`sessionJoinCode:${tableToken}`); } catch {}
+            if (sessionCodeInput) {
+                sessionCodeInput.value = '';
+                sessionCodeInput.disabled = false;
+                sessionCodeInput.readOnly = false;
+            }
+            return;
+        }
+
+        try {
+            const url = new URL(window.location.href);
+            const urlCode = (url.searchParams.get('session_code') || '').trim();
+            if (/^\d{4,8}$/.test(urlCode)) {
+                window.localStorage.setItem(`sessionJoinCode:${tableToken}`, urlCode);
+                url.searchParams.delete('session_code');
+                window.history.replaceState({}, '', url.toString());
+            }
+        } catch {}
+
+        let savedCode = '';
+        try {
+            savedCode = (window.localStorage.getItem(`sessionJoinCode:${tableToken}`) || '').trim();
+        } catch {}
+
+        if (savedCode && sessionCodeInput) {
+            sessionCodeInput.value = savedCode;
+            sessionCodeInput.disabled = true;
+            sessionCodeInput.readOnly = true;
+            sessionCodeInput.classList.add('cursor-not-allowed', 'opacity-75');
+            sessionWrapper?.classList.remove('hidden');
+            if (sessionHintEl) {
+                sessionHintEl.textContent = 'Saved for your active table session — no need to re-enter.';
+            }
+        }
+    }
+
+    applySavedSessionCode();
 
     if (orderTypeEl) {
         orderTypeEl.addEventListener('change', () => {
@@ -173,7 +285,6 @@ function initMenuApp() {
     const cartDrawer = document.getElementById('cart-drawer');
     const cartDrawerBackdrop = document.getElementById('cart-drawer-backdrop');
     const cartDrawerPanel = document.getElementById('cart-drawer-panel');
-    const cartContainers = Array.from(root.querySelectorAll('[data-cart-container]'));
 
     // Toast notification for order submission status
     let toastTimer = null;
@@ -474,6 +585,7 @@ function initMenuApp() {
             const checkoutFieldsEl = container.querySelector('[data-checkout-fields]');
             const badgeEl = container.querySelector('[data-cart-count-badge]');
             const clearBtn = container.querySelector('[data-cart-clear]');
+            const nextBtn = container.querySelector('[data-cart-next]');
             const submitBtn = container.querySelector('[data-cart-submit]');
 
             if (itemsEl) itemsEl.innerHTML = itemsHtml;
@@ -496,7 +608,9 @@ function initMenuApp() {
             if (checkoutFieldsEl) checkoutFieldsEl.classList.toggle('hidden', !hasItems);
             if (badgeEl) badgeEl.textContent = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
             if (clearBtn) clearBtn.disabled = !hasItems;
+            if (nextBtn) nextBtn.disabled = !hasItems || !storeIsOpen;
             if (submitBtn) submitBtn.disabled = !hasItems || !storeIsOpen;
+            if (!hasItems) setCartStep(1);
         });
     }
 
@@ -594,11 +708,29 @@ function initMenuApp() {
         }
     }
 
+    function saveRecentOrder(order) {
+        if (!order?.order_number || tableToken) return;
+        const RECENT_KEY = 'restomenu_recent_orders';
+        try {
+            const existing = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+            const list = Array.isArray(existing) ? existing.filter((o) => o && o.order_number !== order.order_number) : [];
+            list.unshift({
+                order_number: order.order_number,
+                order_type: order.order_type || '',
+                placed_at: new Date().toLocaleString(),
+            });
+            window.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
     function saveTrackedOrder(order) {
         trackedOrder = order;
         try {
             if (order) {
                 window.localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order));
+                saveRecentOrder(order);
             } else {
                 window.localStorage.removeItem(ORDER_STORAGE_KEY);
             }
@@ -694,11 +826,27 @@ function initMenuApp() {
         }
     }
 
+    let subscribedOrderChannel = null;
+
+    function subscribeTrackedOrderEcho() {
+        if (!window.Echo || !trackedOrder?.order_number) return;
+        const channelName = `order.${trackedOrder.order_number}`;
+        if (subscribedOrderChannel === channelName) return;
+        if (subscribedOrderChannel) {
+            try { window.Echo.leave(subscribedOrderChannel); } catch {}
+        }
+        subscribedOrderChannel = channelName;
+        window.Echo.channel(channelName).listen('.order.updated', () => {
+            fetchTrackedOrderStatus(true);
+        });
+    }
+
     function startOrderPolling() {
         stopOrderPolling();
         if (!trackedOrder || trackedOrder.status === 'completed' || trackedOrder.status === 'cancelled') {
             return;
         }
+        subscribeTrackedOrderEcho();
         orderPollTimer = window.setInterval(() => {
             fetchTrackedOrderStatus(true);
         }, 5000);
@@ -915,13 +1063,19 @@ function initMenuApp() {
     }
 
 
-    async function submitOrder() {
-        if (cart.length === 0 || !storeIsOpen) return;
+    function validateOrderStep1() {
+        if (cart.length === 0 || !storeIsOpen) return false;
 
         const orderType = getActiveOrderType();
-        const paymentMethod = getActivePaymentMethod();
-        const selectedTableToken = tableToken || '';
         const customerName = root.querySelector('[data-cart-customer-name]')?.value?.trim() || '';
+        const customerPhone = root.querySelector('[data-cart-customer-phone]')?.value?.trim() || '';
+        const streetAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
+        const deliveryAreaId = deliveryAreaEl?.value?.trim() || '';
+        const sessionCodeInput = root.querySelector('[data-cart-session-code]');
+        const sessionWrapper = root.querySelector('[data-cart-session-wrapper]');
+        const hasActiveSession = root.querySelector('[data-cart-container]')?.dataset?.hasActiveSession === '1';
+        const savedSessionCode = tableToken ? (window.localStorage.getItem(`sessionJoinCode:${tableToken}`) || '') : '';
+        const sessionJoinCode = (sessionCodeInput?.value?.trim() || savedSessionCode || '').trim();
         const customerPhone =
             root.querySelector('[data-cart-customer-phone]')?.value?.trim() ||
             root.querySelector('[data-cart-coupon-phone]')?.value?.trim() ||
@@ -934,13 +1088,31 @@ function initMenuApp() {
         const enteredCouponCode =
             root.querySelector('[data-cart-coupon-code]')?.value?.trim() || '';
 
+        if (orderType === 'dine_in' && hasActiveSession && !sessionJoinCode) {
+            sessionWrapper?.classList.remove('hidden');
+            setCartFeedback('This table has an active dining session. Enter the 4-digit session code to join.', 'error');
+            return false;
+        }
+
+        if ((orderType === 'delivery' || orderType === 'pickup') && (!customerName || !customerPhone)) {
+            setCartFeedback('Please enter your name and phone number.', 'error');
+            return false;
+        }
+        if (orderType === 'delivery' && (!deliveryEnabled || !hasDeliveryAreas)) {
         if (enteredCouponCode && !appliedCoupon) {
             setCartFeedback(
                 'Please apply your coupon before submitting the order.',
                 'error'
             );
-            return;
+            return false;
         }
+        if (orderType === 'delivery' && !deliveryAreaId) {
+            setCartFeedback('Please select your delivery area.', 'error');
+            return false;
+        }
+        if (orderType === 'delivery' && !streetAddress) {
+            setCartFeedback('Please enter your street, building, or delivery directions.', 'error');
+            return false;
 
         if ((orderType === 'delivery' || orderType === 'pickup') && (!customerName || !customerPhone)) {
             setCartFeedback('Please enter your name and phone number.', 'error');
@@ -952,14 +1124,41 @@ function initMenuApp() {
         }
         if (orderType === 'delivery' && configuredMinDeliveryOrder > 0 && itemsTotal < configuredMinDeliveryOrder) {
             setCartFeedback(`Minimum order for delivery is ${formatPrice(configuredMinDeliveryOrder)}.`, 'error');
+            return false;
+        }
+
+        return true;
+    }
+
+    async function submitOrder() {
+        if (!validateOrderStep1()) return;
+
+        const orderType = getActiveOrderType();
+        const paymentMethod = getActivePaymentMethod();
+        const selectedTableToken = tableToken || '';
+        const customerName = root.querySelector('[data-cart-customer-name]')?.value?.trim() || '';
+        const customerPhone = root.querySelector('[data-cart-customer-phone]')?.value?.trim() || '';
+        const streetAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
+        const deliveryAreaId = deliveryAreaEl?.value?.trim() || '';
+        const deliveryAddress = streetAddress;
+        const notes = root.querySelector('[data-cart-notes]')?.value?.trim() || '';
+        const paymentReference = root.querySelector('[data-cart-payment-reference]')?.value?.trim() || '';
+        const paymentProofInput = root.querySelector('[data-cart-payment-proof]');
+        const paymentProofFile = paymentProofInput?.files?.[0] || null;
+        const sessionCodeInput = root.querySelector('[data-cart-session-code]');
+        const sessionWrapper = root.querySelector('[data-cart-session-wrapper]');
+        const savedSessionCode = tableToken ? (window.localStorage.getItem(`sessionJoinCode:${tableToken}`) || '') : '';
+        const sessionJoinCode = (sessionCodeInput?.value?.trim() || savedSessionCode || '').trim();
+        if (paymentMethod === 'mmqr' && (!paymentReference || !/^\d{6}$/.test(paymentReference))) {
+            setCartFeedback('Please enter the last 6 digits of your transaction ID (numbers only).', 'error');
             return;
         }
-        if (paymentMethod === 'mmqr' && !paymentProofFile && !paymentReference) {
-            setCartFeedback('Please scan the MMQR code and upload your payment screenshot or enter the transaction ID.', 'error');
+        if (paymentMethod === 'mmqr' && !paymentProofFile) {
+            setCartFeedback('Please upload your MMQR payment screenshot / slip.', 'error');
             return;
         }
 
-        const submitBtns = Array.from(root.querySelectorAll('[data-cart-submit]'));
+        const submitBtns = Array.from(root.querySelectorAll('[data-cart-submit], [data-cart-next]'));
         submitBtns.forEach((btn) => {
             btn.disabled = true;
             btn.textContent = 'Submitting...';
@@ -1022,9 +1221,19 @@ function initMenuApp() {
             const notesEl = root.querySelector('[data-cart-notes]');
             if (notesEl) notesEl.value = '';
 
+            if (result.session_join_code && selectedTableToken) {
+                try {
+                    window.localStorage.setItem(`sessionJoinCode:${selectedTableToken}`, String(result.session_join_code));
+                } catch {}
+                const containerEl = root.querySelector('[data-cart-container]');
+                if (containerEl) containerEl.dataset.hasActiveSession = '1';
+                applySavedSessionCode();
+            }
+
             renderCart();
             saveTrackedOrder({
                 order_number: result.order_number,
+                order_type: orderType || '',
                 status: result.status || 'pending',
                 payment_status: result.payment_status || 'pending',
                 rejection_reason: result.rejection_reason || '',
@@ -1040,13 +1249,28 @@ function initMenuApp() {
             showToast(successMsg);
         } catch (error) {
             const errMsg = error.message || 'Could not place the order. Please try again.';
+            if (errMsg.toLowerCase().includes('session code')) {
+                if (selectedTableToken) {
+                    try { window.localStorage.removeItem(`sessionJoinCode:${selectedTableToken}`); } catch {}
+                }
+                if (sessionCodeInput) {
+                    sessionCodeInput.disabled = false;
+                    sessionCodeInput.readOnly = false;
+                    sessionCodeInput.classList.remove('cursor-not-allowed', 'opacity-75');
+                }
+                sessionWrapper?.classList.remove('hidden');
+            }
             setCartFeedback(errMsg, 'error');
             showToast(errMsg);
         } finally {
-            submitBtns.forEach((btn) => {
+            root.querySelectorAll('[data-cart-submit]').forEach((btn) => {
                 btn.disabled = cart.length === 0 || !storeIsOpen;
                 btn.textContent = storeIsOpen ? 'Submit Order' : 'Currently Closed';
             });
+            root.querySelectorAll('[data-cart-next]').forEach((btn) => {
+                btn.disabled = cart.length === 0 || !storeIsOpen;
+            });
+            setCartStep(cartStep);
         }
     }
     root.addEventListener('change', (event) => {
@@ -1183,7 +1407,24 @@ function initMenuApp() {
 
         if (target.closest('[data-cart-clear]')) {
             clearCart();
+            setCartStep(1);
             showToast('Cart cleared.');
+            return;
+        }
+
+        if (target.closest('[data-cart-next]')) {
+            if (getActivePaymentMethod() === 'cash') {
+                submitOrder();
+            } else if (validateOrderStep1()) {
+                setCartFeedback('');
+                setCartStep(2);
+            }
+            return;
+        }
+
+        if (target.closest('[data-cart-prev]')) {
+            setCartFeedback('');
+            setCartStep(1);
             return;
         }
 

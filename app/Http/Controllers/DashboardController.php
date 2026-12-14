@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Menu;
 use App\Models\Order;
+use App\Models\Reservation;
 use App\Models\Table;
 use Illuminate\View\View;
 
@@ -138,6 +139,34 @@ class DashboardController extends Controller
             ['label' => 'Reserved', 'count' => $reservedTables, 'color' => 'bg-blue-500'],
         ];
 
+        $reservationsToday = Reservation::query()
+            ->whereDate('reservation_date', now()->toDateString())
+            ->whereNotIn('status', [Reservation::STATUS_CANCELLED, Reservation::STATUS_REJECTED, Reservation::STATUS_EXPIRED])
+            ->count();
+        $pendingReservationsCount = Reservation::query()
+            ->where('status', Reservation::STATUS_PENDING_REVIEW)
+            ->count();
+        $confirmedUpcomingReservationsCount = Reservation::query()
+            ->where('status', Reservation::STATUS_CONFIRMED)
+            ->where('end_time', '>=', now())
+            ->count();
+        $upcomingReservations = Reservation::with('table')
+            ->whereIn('status', Reservation::BLOCKING_STATUSES)
+            ->where('end_time', '>=', now())
+            ->orderBy('start_time')
+            ->take(5)
+            ->get();
+
+        $paidDeposits = (float) Reservation::query()
+            ->whereIn('deposit_status', [Reservation::DEPOSIT_PAID, Reservation::DEPOSIT_PARTIALLY_REFUNDED])
+            ->get(['deposit_amount', 'deposit_paid_amount'])
+            ->sum(fn (Reservation $r) => (float) ($r->deposit_paid_amount > 0 ? $r->deposit_paid_amount : $r->deposit_amount));
+        $refundedDeposits = (float) Reservation::query()
+            ->whereIn('deposit_status', [Reservation::DEPOSIT_REFUNDED, Reservation::DEPOSIT_PARTIALLY_REFUNDED])
+            ->get(['deposit_amount', 'deposit_refunded_amount'])
+            ->sum(fn (Reservation $r) => (float) ($r->deposit_refunded_amount ?? $r->deposit_amount));
+        $netDepositsCollected = max(0.0, $paidDeposits - $refundedDeposits);
+
         return view('admin.dashboard', compact(
             'revenueToday',
             'ordersToday',
@@ -155,6 +184,11 @@ class DashboardController extends Controller
             'recentOrders',
             'topCategories',
             'tableOccupancy',
+            'reservationsToday',
+            'pendingReservationsCount',
+            'confirmedUpcomingReservationsCount',
+            'upcomingReservations',
+            'netDepositsCollected',
         ));
     }
 }

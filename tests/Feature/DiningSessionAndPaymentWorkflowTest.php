@@ -108,12 +108,14 @@ class DiningSessionAndPaymentWorkflowTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $menu = Menu::create(['name' => 'Tea Salad', 'price' => 2500, 'is_available' => true, 'stock_quantity' => 4]);
 
+        \Illuminate\Support\Facades\Storage::fake('public');
         $response = $this->postJson(route('orders.store'), [
             'order_type' => 'pickup',
             'customer_name' => 'Kyaw Kyaw',
             'customer_phone' => '09111222333',
             'payment_method' => 'mmqr',
             'payment_reference' => '778899',
+            'payment_proof' => \Illuminate\Http\UploadedFile::fake()->image('proof.png'),
             'items' => [['menu_id' => $menu->id, 'quantity' => 2]],
         ])->assertCreated();
 

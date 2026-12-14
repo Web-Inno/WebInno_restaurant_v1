@@ -13,7 +13,7 @@ class PublicStorageMirror
     public static function sync(string $relativePath): void
     {
         $relativePath = ltrim($relativePath, '/\\');
-        if ($relativePath === '' || is_link(public_path('storage'))) {
+        if ($relativePath === '' || app()->runningUnitTests() || is_link(public_path('storage'))) {
             return;
         }
 
@@ -34,7 +34,7 @@ class PublicStorageMirror
     public static function delete(?string $relativePath): void
     {
         $relativePath = ltrim((string) $relativePath, '/\\');
-        if ($relativePath === '' || is_link(public_path('storage'))) {
+        if ($relativePath === '' || app()->runningUnitTests() || is_link(public_path('storage'))) {
             return;
         }
 

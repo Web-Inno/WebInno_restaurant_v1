@@ -35,6 +35,7 @@ class TableController extends Controller
         $fields = $this->formFields();
         $search = trim((string) $request->query('q', ''));
         $filterStatus = (string) $request->query('status', '');
+        $sort = (string) $request->query('sort', '');
 
         $records = Table::withCount('orders')
             ->with([
@@ -46,7 +47,11 @@ class TableController extends Controller
             ])
             ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
             ->when(in_array($filterStatus, ['available', 'occupied', 'reserved', 'cleaning'], true), fn ($query) => $query->where('status', $filterStatus))
-            ->latest()
+            ->when($sort === 'number_desc', fn ($query) => $query->orderByRaw('LENGTH(name) DESC, name DESC'))
+            ->when($sort === 'capacity_desc', fn ($query) => $query->orderByDesc('capacity')->orderByRaw('LENGTH(name), name'))
+            ->when($sort === 'capacity_asc', fn ($query) => $query->orderBy('capacity')->orderByRaw('LENGTH(name), name'))
+            ->when($sort === 'latest', fn ($query) => $query->latest()->orderByDesc('id'))
+            ->when(! in_array($sort, ['number_desc', 'capacity_desc', 'capacity_asc', 'latest'], true), fn ($query) => $query->orderByRaw('LENGTH(name), name'))
             ->paginate(15)
             ->withQueryString();
 
@@ -55,6 +60,16 @@ class TableController extends Controller
                 'label' => 'All Statuses',
                 'value' => $filterStatus,
                 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning'],
+            ],
+            'sort' => [
+                'label' => 'Sort: Table No. (1→9)',
+                'value' => in_array($sort, ['number_desc', 'capacity_desc', 'capacity_asc', 'latest'], true) ? $sort : '',
+                'options' => [
+                    'number_desc' => 'Table No. (9→1)',
+                    'capacity_desc' => 'Capacity (High → Low)',
+                    'capacity_asc' => 'Capacity (Low → High)',
+                    'latest' => 'Latest Created',
+                ],
             ],
         ];
 
@@ -84,7 +99,6 @@ class TableController extends Controller
             'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
             'is_active' => ['sometimes', 'boolean'],
             'is_reservable' => ['sometimes', 'boolean'],
-            'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
@@ -318,7 +332,6 @@ class TableController extends Controller
             'status' => ['sometimes', 'in:available,occupied,reserved,cleaning'],
             'is_active' => ['sometimes', 'boolean'],
             'is_reservable' => ['sometimes', 'boolean'],
-            'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ], [
             'name.integer' => 'Table number must be a whole number (e.g. 1, 2, 3).',
             'name.min' => 'Table number must be at least 1.',
@@ -457,28 +470,51 @@ class TableController extends Controller
         }
 
         DB::transaction(function () use ($table, $nextStatus) {
-            $activeSessionIds = TableSession::where('table_id', $table->id)
+            $activeSessions = TableSession::query()
                 ->where('status', 'active')
-                ->pluck('id');
+                ->where(function ($q) use ($table) {
+                    $q->where('table_id', $table->id)
+                        ->orWhereHas('tables', fn ($tq) => $tq->where('tables.id', $table->id));
+                })
+                ->lockForUpdate()
+                ->get();
 
-            TableSession::where('table_id', $table->id)
-                ->where('status', 'active')
-                ->update([
+            $activeSessionIds = $activeSessions->pluck('id');
+            $linkedReservationIds = $activeSessions->pluck('reservation_id')->filter()->values();
+            $affectedTableIds = [$table->id];
+
+            foreach ($activeSessions as $session) {
+                $affectedTableIds = array_merge(
+                    $affectedTableIds,
+                    $session->tables()->pluck('tables.id')->all(),
+                    $session->table_id ? [$session->table_id] : []
+                );
+                $session->update([
                     'status' => 'closed',
                     'closed_at' => now(),
                     'closed_by' => Auth::id(),
                 ]);
+            }
 
-            if ($activeSessionIds->isNotEmpty()) {
-                Reservation::whereIn('table_session_id', $activeSessionIds)
+            if ($activeSessionIds->isNotEmpty() || $linkedReservationIds->isNotEmpty()) {
+                Reservation::query()
                     ->where('status', Reservation::STATUS_SEATED)
+                    ->where(function ($q) use ($activeSessionIds, $linkedReservationIds) {
+                        if ($activeSessionIds->isNotEmpty()) {
+                            $q->whereIn('table_session_id', $activeSessionIds);
+                        }
+                        if ($linkedReservationIds->isNotEmpty()) {
+                            $q->orWhereIn('id', $linkedReservationIds);
+                        }
+                    })
                     ->update([
                         'status' => Reservation::STATUS_COMPLETED,
                         'qr_token' => null,
                     ]);
             }
 
-            $table->update(['status' => $nextStatus]);
+            Table::whereIn('id', array_values(array_unique($affectedTableIds)))
+                ->update(['status' => $nextStatus]);
         });
 
         return redirect()->route('admin.tables')->with('success', "Session closed for Table {$table->name}; table marked {$nextStatus}.");
@@ -498,6 +534,25 @@ class TableController extends Controller
         $table->delete();
 
         return redirect()->route('admin.tables')->with('success', 'Table deleted successfully.');
+    }
+
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $tables = Table::whereIn('id', $data['ids'])->get();
+        foreach ($tables as $table) {
+            if ($table->qr_code_path) {
+                Storage::disk('public')->delete($table->qr_code_path);
+                \App\Support\PublicStorageMirror::delete($table->qr_code_path);
+            }
+            $table->delete();
+        }
+
+        return redirect()->route('admin.tables')->with('success', $tables->count().' table(s) deleted successfully.');
     }
 
     private function upcomingConfirmedReservations(Table $table)
@@ -542,7 +597,6 @@ class TableController extends Controller
         return [
             'name' => $nameField,
             'capacity' => ['label' => 'Capacity', 'type' => 'number', 'required' => true, 'min' => '1', 'default' => '4'],
-            'deposit_amount' => ['label' => 'Custom Table Deposit (MMK, optional for Per-Table mode)', 'type' => 'number', 'min' => '0', 'step' => '1', 'nullable' => true],
             'status' => ['label' => 'Live Dining Status', 'type' => 'select', 'options' => ['available' => 'Available', 'occupied' => 'Occupied', 'reserved' => 'Reserved', 'cleaning' => 'Cleaning']],
             'is_active' => ['label' => 'Table Active (Available in system)', 'type' => 'checkbox', 'default' => true],
             'is_reservable' => ['label' => 'Reservable (Eligible for customer bookings)', 'type' => 'checkbox', 'default' => true],

@@ -22,6 +22,9 @@ class PaymentSettingController extends Controller
         $minDeliveryOrder = Setting::minDeliveryOrder();
         $notificationSoundEnabled = Setting::notificationSoundEnabled();
         $defaultNotificationSound = Setting::defaultNotificationSound();
+        $defaultOrderSound = Setting::defaultNotificationSoundFor('order');
+        $defaultReservationSound = Setting::defaultNotificationSoundFor('reservation');
+        $defaultLowStockSound = Setting::defaultNotificationSoundFor('low_stock');
         $builtInSounds = UserNotificationPreference::availableSounds();
         $personalPref = UserNotificationPreference::where('user_id', $request->user()->id)->first();
         $resolvedSound = StaffNotificationService::resolveSoundPreferences($request->user());
@@ -34,6 +37,9 @@ class PaymentSettingController extends Controller
             'minDeliveryOrder',
             'notificationSoundEnabled',
             'defaultNotificationSound',
+            'defaultOrderSound',
+            'defaultReservationSound',
+            'defaultLowStockSound',
             'builtInSounds',
             'personalPref',
             'resolvedSound',
@@ -43,20 +49,35 @@ class PaymentSettingController extends Controller
     public function updateNotificationSettings(Request $request): RedirectResponse
     {
         $soundKeys = array_keys(UserNotificationPreference::availableSounds());
+        $soundRule = empty($soundKeys) ? ['nullable', 'string'] : ['nullable', Rule::in($soundKeys)];
 
         $data = $request->validate([
             'notification_sound_enabled' => ['nullable', 'boolean'],
-            'default_notification_sound' => empty($soundKeys)
-                ? ['nullable', 'string']
-                : ['required', Rule::in($soundKeys)],
+            'default_notification_sound' => $soundRule,
+            'default_order_notification_sound' => $soundRule,
+            'default_reservation_notification_sound' => $soundRule,
+            'default_low_stock_notification_sound' => $soundRule,
         ]);
 
         Setting::setValue(
             Setting::NOTIFICATION_SOUND_ENABLED_KEY,
             $request->boolean('notification_sound_enabled') ? '1' : '0'
         );
+
         if (! empty($data['default_notification_sound'])) {
             Setting::setValue(Setting::DEFAULT_NOTIFICATION_SOUND_KEY, $data['default_notification_sound']);
+        }
+        if (! empty($data['default_order_notification_sound'])) {
+            Setting::setValue(Setting::DEFAULT_ORDER_SOUND_KEY, $data['default_order_notification_sound']);
+            if (empty($data['default_notification_sound'])) {
+                Setting::setValue(Setting::DEFAULT_NOTIFICATION_SOUND_KEY, $data['default_order_notification_sound']);
+            }
+        }
+        if (! empty($data['default_reservation_notification_sound'])) {
+            Setting::setValue(Setting::DEFAULT_RESERVATION_SOUND_KEY, $data['default_reservation_notification_sound']);
+        }
+        if (! empty($data['default_low_stock_notification_sound'])) {
+            Setting::setValue(Setting::DEFAULT_LOW_STOCK_SOUND_KEY, $data['default_low_stock_notification_sound']);
         }
 
         return redirect()

@@ -20,6 +20,9 @@ class Setting extends Model
     public const MIN_DELIVERY_ORDER_KEY = 'min_delivery_order';
     public const NOTIFICATION_SOUND_ENABLED_KEY = 'notification_sound_enabled';
     public const DEFAULT_NOTIFICATION_SOUND_KEY = 'default_notification_sound';
+    public const DEFAULT_ORDER_SOUND_KEY = 'default_order_notification_sound';
+    public const DEFAULT_RESERVATION_SOUND_KEY = 'default_reservation_notification_sound';
+    public const DEFAULT_LOW_STOCK_SOUND_KEY = 'default_low_stock_notification_sound';
     public const SITE_NAME_KEY = 'site_name';
     public const SITE_LOGO_KEY = 'site_logo_path';
     public const CONTACT_PHONE_KEY = 'contact_phone';
@@ -29,11 +32,20 @@ class Setting extends Model
     public const RESERVATION_ENABLED_KEY = 'reservation_enabled';
     public const RESERVATION_DURATION_MINUTES_KEY = 'reservation_duration_minutes';
     public const RESERVATION_BUFFER_MINUTES_KEY = 'reservation_buffer_minutes';
+    // Legacy keys retained only for historical DB compatibility; never used for booking deposits.
     public const RESERVATION_DEPOSIT_MODE_KEY = 'reservation_deposit_mode';
     public const RESERVATION_DEPOSIT_AMOUNT_KEY = 'reservation_deposit_amount';
     public const RESERVATION_HOLD_EXPIRY_MINUTES_KEY = 'reservation_hold_expiry_minutes';
     public const RESERVATION_DEPOSIT_BILL_POLICY_KEY = 'reservation_deposit_bill_policy';
     public const RESERVATION_CANCELLATION_POLICY_KEY = 'reservation_cancellation_policy';
+    public const RESERVATION_FALLBACK_DEPOSIT_ENABLED_KEY = 'reservation_fallback_deposit_enabled';
+    public const RESERVATION_FALLBACK_DEPOSIT_AMOUNT_KEY = 'reservation_fallback_deposit_amount';
+    public const RESERVATION_OPEN_TIME_KEY = 'reservation_open_time';
+    public const RESERVATION_CLOSE_TIME_KEY = 'reservation_close_time';
+    public const RESERVATION_SLOT_INTERVAL_MINUTES_KEY = 'reservation_slot_interval_minutes';
+
+    /** @var array<int, int> */
+    public const RESERVATION_SLOT_INTERVALS = [15, 30, 45, 60, 90, 120];
 
     public static function getValue(string $key, ?string $default = null): ?string
     {
@@ -116,31 +128,35 @@ class Setting extends Model
         return max(0, min(120, (int) static::getValue(self::RESERVATION_BUFFER_MINUTES_KEY, '15')));
     }
 
-    public static function reservationDepositAmount(): float
+    public static function isReservationFallbackDepositEnabled(): bool
     {
-        return max(0.0, (float) static::getValue(self::RESERVATION_DEPOSIT_AMOUNT_KEY, '10000'));
+        return static::getValue(self::RESERVATION_FALLBACK_DEPOSIT_ENABLED_KEY, '0') === '1';
     }
 
-    public static function reservationDepositMode(): string
+    public static function reservationFallbackDepositAmount(): float
     {
-        $mode = (string) static::getValue(self::RESERVATION_DEPOSIT_MODE_KEY, 'fixed');
-
-        return in_array($mode, ['none', 'fixed', 'per_guest', 'per_table'], true) ? $mode : 'fixed';
+        return max(0.0, (float) static::getValue(self::RESERVATION_FALLBACK_DEPOSIT_AMOUNT_KEY, '10000'));
     }
 
-    public static function calculateReservationDeposit(int $partySize, ?Table $table = null): float
+    public static function reservationOpenTime(): string
     {
-        $mode = static::reservationDepositMode();
-        $base = static::reservationDepositAmount();
+        $val = (string) static::getValue(self::RESERVATION_OPEN_TIME_KEY, '10:00');
 
-        return match ($mode) {
-            'none' => 0.0,
-            'per_guest' => round($base * max(1, $partySize), 2),
-            'per_table' => ($table && $table->deposit_amount !== null)
-                ? max(0.0, (float) $table->deposit_amount)
-                : $base,
-            default => $base,
-        };
+        return preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $val) ? $val : '10:00';
+    }
+
+    public static function reservationCloseTime(): string
+    {
+        $val = (string) static::getValue(self::RESERVATION_CLOSE_TIME_KEY, '21:00');
+
+        return preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $val) ? $val : '21:00';
+    }
+
+    public static function reservationSlotIntervalMinutes(): int
+    {
+        $val = (int) static::getValue(self::RESERVATION_SLOT_INTERVAL_MINUTES_KEY, '30');
+
+        return in_array($val, self::RESERVATION_SLOT_INTERVALS, true) ? $val : 30;
     }
 
     public static function reservationHoldExpiryMinutes(): int
@@ -198,6 +214,29 @@ class Setting extends Model
         }
 
         return array_key_first($sounds);
+    }
+
+    public static function defaultNotificationSoundFor(string $category): ?string
+    {
+        $sounds = UserNotificationPreference::availableSounds();
+        if ($sounds === []) {
+            return null;
+        }
+
+        $settingKey = match ($category) {
+            'order' => self::DEFAULT_ORDER_SOUND_KEY,
+            'reservation' => self::DEFAULT_RESERVATION_SOUND_KEY,
+            'low_stock' => self::DEFAULT_LOW_STOCK_SOUND_KEY,
+            default => self::DEFAULT_NOTIFICATION_SOUND_KEY,
+        };
+
+        $configured = static::getValue($settingKey);
+        $resolved = UserNotificationPreference::resolveSoundKey($configured, $sounds);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        return static::defaultNotificationSound();
     }
 
     public static function siteName(): string
