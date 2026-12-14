@@ -1068,7 +1068,10 @@ function initMenuApp() {
 
         const orderType = getActiveOrderType();
         const customerName = root.querySelector('[data-cart-customer-name]')?.value?.trim() || '';
-        const customerPhone = root.querySelector('[data-cart-customer-phone]')?.value?.trim() || '';
+        const customerPhone =
+            root.querySelector('[data-cart-customer-phone]')?.value?.trim() ||
+            root.querySelector('[data-cart-coupon-phone]')?.value?.trim() ||
+            '';
         const streetAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
         const deliveryAreaId = deliveryAreaEl?.value?.trim() || '';
         const sessionCodeInput = root.querySelector('[data-cart-session-code]');
@@ -1076,14 +1079,6 @@ function initMenuApp() {
         const hasActiveSession = root.querySelector('[data-cart-container]')?.dataset?.hasActiveSession === '1';
         const savedSessionCode = tableToken ? (window.localStorage.getItem(`sessionJoinCode:${tableToken}`) || '') : '';
         const sessionJoinCode = (sessionCodeInput?.value?.trim() || savedSessionCode || '').trim();
-        const customerPhone =
-            root.querySelector('[data-cart-customer-phone]')?.value?.trim() ||
-            root.querySelector('[data-cart-coupon-phone]')?.value?.trim() ||
-            ''; const deliveryAddress = root.querySelector('[data-cart-delivery-address]')?.value?.trim() || '';
-        const notes = root.querySelector('[data-cart-notes]')?.value?.trim() || '';
-        const paymentReference = root.querySelector('[data-cart-payment-reference]')?.value?.trim() || '';
-        const paymentProofInput = root.querySelector('[data-cart-payment-proof]');
-        const paymentProofFile = paymentProofInput?.files?.[0] || null;
         const itemsTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const enteredCouponCode =
             root.querySelector('[data-cart-coupon-code]')?.value?.trim() || '';
@@ -1098,10 +1093,18 @@ function initMenuApp() {
             setCartFeedback('Please enter your name and phone number.', 'error');
             return false;
         }
-        if (orderType === 'delivery' && (!deliveryEnabled || !hasDeliveryAreas)) {
         if (enteredCouponCode && !appliedCoupon) {
             setCartFeedback(
                 'Please apply your coupon before submitting the order.',
+                'error'
+            );
+            return false;
+        }
+        if (orderType === 'delivery' && (!deliveryEnabled || !hasDeliveryAreas)) {
+            setCartFeedback(
+                !deliveryEnabled
+                    ? 'Home delivery is currently disabled. Please choose Counter Pickup.'
+                    : 'Home delivery is currently unavailable because no delivery areas are active.',
                 'error'
             );
             return false;
@@ -1113,14 +1116,6 @@ function initMenuApp() {
         if (orderType === 'delivery' && !streetAddress) {
             setCartFeedback('Please enter your street, building, or delivery directions.', 'error');
             return false;
-
-        if ((orderType === 'delivery' || orderType === 'pickup') && (!customerName || !customerPhone)) {
-            setCartFeedback('Please enter your name and phone number.', 'error');
-            return;
-        }
-        if (orderType === 'delivery' && !deliveryAddress) {
-            setCartFeedback('Please enter your delivery address.', 'error');
-            return;
         }
         if (orderType === 'delivery' && configuredMinDeliveryOrder > 0 && itemsTotal < configuredMinDeliveryOrder) {
             setCartFeedback(`Minimum order for delivery is ${formatPrice(configuredMinDeliveryOrder)}.`, 'error');
