@@ -43,7 +43,12 @@
     >
         <div class="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
             <div>
-                <h2 class="text-base font-bold text-stone-900 dark:text-white">Your Order</h2>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-base font-bold text-stone-900 dark:text-white">Your Order</h2>
+                    <span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-stone-600 dark:bg-stone-800 dark:text-stone-300" data-cart-step-badge>
+                        Step 1 of 2
+                    </span>
+                </div>
                 @if ($tableName)
                     <p class="text-xs font-medium text-orange-600 dark:text-orange-400">Table {{ $tableName }} · Dine-In</p>
                 @endif
@@ -125,9 +130,10 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4">
-            <div data-cart-items></div>
+            <div data-cart-step="1">
+                <div data-cart-items></div>
 
-            <div class="mt-5 space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800" data-checkout-fields>
+                <div class="mt-5 space-y-4 border-t border-stone-200 pt-4 dark:border-stone-800" data-checkout-fields>
                 @if (empty($tableToken))
                     <div>
                         <label id="cart-order-type-label" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
@@ -330,34 +336,82 @@
                             placeholder="4-digit code from first device at this table"
                             class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                         >
-                        <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
+                        <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400" data-cart-session-hint>
                             This table has an active dining session. Enter the 4-digit code shown on the table's first order.
                         </p>
                     </div>
                 @endif
 
+                {{-- Coupon Section --}}
+                <div class="rounded-2xl border border-orange-200 bg-orange-50/50 p-3.5 dark:border-orange-500/25 dark:bg-orange-500/10" data-cart-coupon-section>
+                    <p class="mb-2 text-xs font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">
+                        Have a Coupon?
+                    </p>
+
+                    @if (!empty($tableToken))
+                        <div class="mb-3">
+                            <label for="cart-coupon-phone" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                Customer Phone Number
+                            </label>
+                            <input
+                                id="cart-coupon-phone"
+                                type="tel"
+                                data-cart-coupon-phone
+                                autocomplete="tel"
+                                placeholder="Enter your registered phone number"
+                                class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-white dark:placeholder:text-stone-500"
+                            >
+                        </div>
+                    @endif
+
+                    <div class="flex gap-2">
+                        <input
+                            id="cart-coupon-code"
+                            type="text"
+                            data-cart-coupon-code
+                            autocomplete="off"
+                            placeholder="Enter coupon code"
+                            class="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm uppercase text-stone-800 outline-none transition placeholder:normal-case placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-white dark:placeholder:text-stone-500"
+                        >
+                        <button
+                            type="button"
+                            data-cart-coupon-apply
+                            class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            Apply
+                        </button>
+                    </div>
+
+                    <p data-cart-coupon-feedback class="mt-2 hidden text-xs font-medium" aria-live="polite"></p>
+
+                    <div data-cart-available-coupons class="mt-3 hidden space-y-2">
+                        <p class="text-xs font-bold text-stone-700 dark:text-stone-300">
+                            Your Available Coupons
+                        </p>
+                        <div data-cart-available-coupons-list class="space-y-2"></div>
+                    </div>
+                </div>
+
                 <div>
                     <label for="cart-order-notes" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                        Kitchen &amp; Order Instructions (Optional)
+                        Special Instructions (Optional)
                     </label>
                     <input
                         id="cart-order-notes"
                         type="text"
                         data-cart-notes
-                        placeholder="Allergies (peanuts, shellfish...), spice level, cutlery, gate code..."
+                        placeholder="Allergies, spice level, less oil, cutlery, gate code..."
                         class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                     >
-                    <div class="mt-2 flex flex-wrap gap-1.5">
-                        @foreach (['Allergy Alert', 'Less Spicy', 'Extra Spicy', 'No MSG', 'Less Oil', 'No Cutlery'] as $quickNote)
-                            <button
-                                type="button"
-                                data-order-note-chip="{{ $quickNote }}"
-                                class="rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:border-orange-500/40 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
-                            >
-                                + {{ $quickNote }}
-                            </button>
-                        @endforeach
-                    </div>
+                </div>
+                </div>
+            </div>
+
+            {{-- Step 2: Payment (only when MMQR payment is needed) --}}
+            <div class="hidden space-y-4" data-cart-step="2">
+                <div class="rounded-2xl border border-stone-200/80 bg-stone-50/80 p-3.5 text-xs dark:border-stone-800 dark:bg-stone-800/60" data-cart-step2-summary>
+                    <p class="font-semibold text-stone-800 dark:text-stone-100" data-cart-step2-summary-title>Order Summary</p>
+                    <p class="mt-0.5 text-stone-500 dark:text-stone-400" data-cart-step2-summary-meta></p>
                 </div>
 
                 {{-- MMQR Scan Payment --}}
@@ -365,7 +419,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <p class="text-xs font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">MMQR Scan Payment</p>
-                            <p class="text-[11px] text-stone-600 dark:text-stone-300">Scan to pay, then upload slip or enter transaction ID.</p>
+                            <p class="text-[11px] text-stone-600 dark:text-stone-300">Scan to pay, then enter the last 6 digits and upload your payment slip.</p>
                         </div>
                         <span class="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300" data-cart-qr-amount>0 MMK</span>
                     </div>
@@ -389,32 +443,34 @@
                     <div class="mt-3 space-y-2.5">
                         <div>
                             <label for="cart-payment-reference" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                Transaction / Reference ID
+                                Transaction / Reference ID (Last 6 digits) <span class="text-red-500">*</span>
                             </label>
                             <input
                                 id="cart-payment-reference"
                                 type="text"
                                 inputmode="numeric"
                                 minlength="6"
-                                maxlength="120"
-                                pattern="[0-9]{6,120}"
+                                maxlength="6"
+                                pattern="[0-9]{6}"
+                                required
                                 autocomplete="off"
                                 data-cart-payment-reference
-                                placeholder="Last 6 digits or full transaction ID"
+                                placeholder="Last 6 digits (e.g. 123456)"
                                 class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-orange-400"
                             >
                             <p class="mt-1 text-[11px] text-stone-500 dark:text-stone-400">
-                                Numbers only (at least 6 digits).
+                                Numbers only (last 6 digits).
                             </p>
                         </div>
                         <div>
                             <label for="cart-payment-proof" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                                Payment Screenshot / Slip
+                                Payment Screenshot / Slip <span class="text-red-500">*</span>
                             </label>
                             <input
                                 id="cart-payment-proof"
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp"
+                                required
                                 data-cart-payment-proof
                                 class="block w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-orange-700 hover:file:bg-orange-200 dark:border-stone-700 dark:bg-stone-800/90 dark:text-stone-300 dark:file:bg-orange-500/20 dark:file:text-orange-300 dark:hover:file:bg-orange-500/30"
                             >
@@ -433,18 +489,40 @@
                 <span>Delivery fee</span>
                 <span class="font-medium text-stone-900 dark:text-white" data-cart-delivery-fee>0 MMK</span>
             </div>
+            <div class="mt-1 hidden items-center justify-between text-sm text-emerald-600 dark:text-emerald-400" data-cart-discount-row>
+                <span>Discount</span>
+                <span class="font-semibold" data-cart-discount-amount>-0 MMK</span>
+            </div>
             <div class="mt-1.5 flex items-center justify-between text-base font-bold text-stone-900 dark:text-white">
                 <span>Total</span>
                 <span class="text-orange-600 dark:text-orange-400" data-cart-total-price>0 MMK</span>
             </div>
 
-            <div class="mt-4 flex items-center gap-2">
+            <div class="mt-4 flex items-center gap-2" data-cart-step1-actions>
                 <button
                     type="button"
                     class="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
                     data-cart-clear
                 >
                     Clear
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex flex-1 items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-1"
+                    data-cart-next
+                    @disabled(!$storeIsOpen)
+                >
+                    {{ $storeIsOpen ? 'Continue to Payment →' : 'Currently Closed' }}
+                </button>
+            </div>
+
+            <div class="mt-4 hidden items-center gap-2" data-cart-step2-actions>
+                <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700"
+                    data-cart-prev
+                >
+                    &larr; Back
                 </button>
                 <button
                     type="button"

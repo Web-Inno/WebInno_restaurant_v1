@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 
 class Table extends Model
 {
-    protected $fillable = ['name', 'capacity', 'status', 'is_active', 'is_reservable', 'deposit_amount'];
+    // Legacy `tables.deposit_amount` column is retained temporarily in schema for compatibility,
+    // but intentionally excluded from fillable/casts and never used in reservation calculations.
+    protected $fillable = ['name', 'capacity', 'status', 'is_active', 'is_reservable'];
     protected $appends = ['menu_url', 'qr_url'];
     protected $hidden = ['qr_code_path'];
 
@@ -17,7 +20,6 @@ class Table extends Model
             'capacity' => 'integer',
             'is_active' => 'boolean',
             'is_reservable' => 'boolean',
-            'deposit_amount' => 'decimal:2',
         ];
     }
 
@@ -58,9 +60,24 @@ class Table extends Model
         return $this->hasOne(TableSession::class)->where('status', 'active')->latestOfMany('id');
     }
 
+    public function sessionLinks(): BelongsToMany
+    {
+        return $this->belongsToMany(TableSession::class, 'table_session_tables')->withTimestamps();
+    }
+
+    public function resolveActiveSession(): ?TableSession
+    {
+        return TableSession::activeForTable($this->id);
+    }
+
     public function reservations()
     {
         return $this->hasMany(Reservation::class);
+    }
+
+    public function multiTableReservations(): BelongsToMany
+    {
+        return $this->belongsToMany(Reservation::class, 'reservation_tables')->withTimestamps();
     }
 
     public function blocks()

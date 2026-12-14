@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Menu;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +27,7 @@ class MenuController extends Controller
             $filterCategory = (string) $request->query('category', '');
             $filterAvailability = (string) $request->query('availability', '');
             $filterStock = (string) $request->query('stock', '');
+            $sort = (string) $request->query('sort', '');
 
             $records = Menu::query()
                 ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
@@ -40,11 +42,24 @@ class MenuController extends Controller
                 ->when($filterStock === 'low', fn ($query) => $query->whereNotNull('stock_quantity')->whereBetween('stock_quantity', [1, 5]))
                 ->when($filterStock === 'in_stock', fn ($query) => $query->where(fn ($q) => $q->whereNull('stock_quantity')->orWhere('stock_quantity', '>', 0)))
                 ->when($filterStock === 'unlimited', fn ($query) => $query->whereNull('stock_quantity'))
-                ->latest()
+                ->when($sort === 'name_asc', fn ($query) => $query->orderBy('name'))
+                ->when($sort === 'price_asc', fn ($query) => $query->orderBy('price')->orderBy('name'))
+                ->when($sort === 'price_desc', fn ($query) => $query->orderByDesc('price')->orderBy('name'))
+                ->when($sort === 'stock_asc', fn ($query) => $query->orderByRaw('CASE WHEN stock_quantity IS NULL THEN 1 ELSE 0 END, stock_quantity ASC, name ASC'))
+                ->when(! in_array($sort, ['name_asc', 'price_asc', 'price_desc', 'stock_asc'], true), fn ($query) => $query->latest()->orderByDesc('id'))
                 ->paginate(15)
                 ->withQueryString();
 
             $categoryOptions = Category::query()->orderBy('name')->pluck('name', 'name')->all();
+            if ($categoryOptions === []) {
+                $categoryOptions = Menu::query()
+                    ->whereNotNull('category')
+                    ->where('category', '!=', '')
+                    ->distinct()
+                    ->orderBy('category')
+                    ->pluck('category', 'category')
+                    ->all();
+            }
             $filters = [
                 'category' => [
                     'label' => 'All Categories',
@@ -60,6 +75,16 @@ class MenuController extends Controller
                     'label' => 'All Stock',
                     'value' => $filterStock,
                     'options' => ['in_stock' => 'In Stock', 'low' => 'Low Stock (1-5)', 'out' => 'Out of Stock', 'unlimited' => 'Unlimited'],
+                ],
+                'sort' => [
+                    'label' => 'Sort: Latest',
+                    'value' => in_array($sort, ['name_asc', 'price_asc', 'price_desc', 'stock_asc'], true) ? $sort : '',
+                    'options' => [
+                        'name_asc' => 'Name (A–Z)',
+                        'price_asc' => 'Price (Low → High)',
+                        'price_desc' => 'Price (High → Low)',
+                        'stock_asc' => 'Stock (Low → High)',
+                    ],
                 ],
             ];
 
@@ -112,11 +137,14 @@ class MenuController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'category' => ['nullable', 'string', 'max:255'],
             'is_available' => ['sometimes', 'boolean'],
-            'stock_quantity' => ['nullable', 'integer', 'min:0'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'image' => ['nullable', 'image', 'max:5120'],
+        ], [
+            'price.max' => 'Price must not exceed 99,999,999.99 MMK.',
+            'stock_quantity.max' => 'In-stock quantity must not exceed 1,000,000.',
         ]);
         $data['is_available'] = $request->boolean('is_available');
         $this->ensureCategoryExists($data['category'] ?? null);
@@ -167,11 +195,14 @@ class MenuController extends Controller
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'price' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99'],
             'category' => ['nullable', 'string', 'max:255'],
             'is_available' => ['sometimes', 'boolean'],
-            'stock_quantity' => ['nullable', 'integer', 'min:0'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'image' => ['nullable', 'image', 'max:5120'],
+        ], [
+            'price.max' => 'Price must not exceed 99,999,999.99 MMK.',
+            'stock_quantity.max' => 'In-stock quantity must not exceed 1,000,000.',
         ]);
         $data['is_available'] = $request->boolean('is_available');
         if (array_key_exists('category', $data)) {
@@ -190,6 +221,26 @@ class MenuController extends Controller
     }
 
     /**
+     * Quickly toggle menu availability from the admin table.
+     */
+    public function toggleAvailability(Request $request, int $id): JsonResponse|RedirectResponse
+    {
+        $menu = Menu::findOrFail($id);
+        $menu->update([
+            'is_available' => ! (bool) $menu->is_available,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'is_available' => (bool) $menu->is_available,
+            ]);
+        }
+
+        return redirect()->route('admin.menus')->with('success', 'Menu availability updated.');
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     public function destroy(int $id): RedirectResponse
@@ -199,6 +250,22 @@ class MenuController extends Controller
         $menu->delete();
 
         return redirect()->route('admin.menus')->with('success', 'Menu item deleted successfully.');
+    }
+
+    public function batchDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $menus = Menu::whereIn('id', $data['ids'])->get();
+        foreach ($menus as $menu) {
+            $this->deleteStoredImage($menu->image_url);
+            $menu->delete();
+        }
+
+        return redirect()->route('admin.menus')->with('success', $menus->count().' menu item(s) deleted successfully.');
     }
 
     private function resourceForm(?Menu $record): View
@@ -214,17 +281,18 @@ class MenuController extends Controller
     {
         return [
             'name' => ['label' => 'Name', 'type' => 'text', 'required' => true],
-            'description' => ['label' => 'Description', 'type' => 'textarea'],
-            'price' => ['label' => 'Price (MMK)', 'type' => 'number', 'required' => true, 'step' => '1', 'min' => '0'],
             'category' => [
                 'label' => 'Category',
                 'type' => 'searchable_select',
                 'nullable' => true,
                 'placeholder' => 'Select a category...',
-                'options' => Category::query()->orderBy('name')->pluck('name', 'name')->all(),
+                'options' => Category::query()->orderBy('name')->pluck('name', 'name')->all()
+                    ?: Menu::query()->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category', 'category')->all(),
             ],
+            'price' => ['label' => 'Price (MMK)', 'type' => 'number', 'required' => true, 'step' => '1', 'min' => '0', 'max' => '99999999'],
+            'stock_quantity' => ['label' => 'In-Stock Qty (blank = unlimited)', 'type' => 'number', 'min' => '0', 'max' => '1000000', 'step' => '1'],
+            'description' => ['label' => 'Description', 'type' => 'textarea'],
             'image' => ['label' => 'Menu image', 'type' => 'file', 'accept' => 'image/*'],
-            'stock_quantity' => ['label' => 'In-Stock Qty (blank = unlimited)', 'type' => 'number', 'min' => '0', 'step' => '1'],
             'is_available' => ['label' => 'Available', 'type' => 'checkbox'],
         ];
     }

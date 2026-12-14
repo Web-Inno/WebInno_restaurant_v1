@@ -75,9 +75,9 @@
                     <p class="mt-3 text-sm text-slate-400">
 
                         Return to
-                        <a href="{{ route('admin.home') }}" data-page-transition
+                        <a href="{{ route('admin.dashboard') }}" data-page-transition
                             class="font-semibold text-blue-500 hover:text-blue-700">
-                            Admin Home
+                            Dashboard
                         </a>
 
                     </p>
@@ -145,14 +145,52 @@
 
                     <!-- ROLE -->
                     <div class="mb-3">
-                        <label for="role" class="block mb-2 text-xs font-semibold text-slate-600">
+                        @php
+                            $roleOptions = [
+                                'user' => 'Staff / User',
+                                'admin' => 'Admin',
+                            ];
+                            $selectedRole = old('role', 'user');
+                            $selectedRoleLabel = $roleOptions[$selectedRole] ?? 'Staff / User';
+                        @endphp
+                        <label id="role_label" class="block mb-2 text-xs font-semibold text-stone-600">
                             Account Role
                         </label>
-                        <select id="role" name="role"
-                            class="w-full rounded-xl border border-transparent bg-[#f3f6fa] px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 @error('role') border-red-400 @enderror">
-                            <option value="user" @selected(old('role', 'user') === 'user')>Staff / User</option>
-                            <option value="admin" @selected(old('role') === 'admin')>Admin</option>
-                        </select>
+                        <div class="relative" data-orange-select>
+                            <input id="role" type="hidden" name="role" value="{{ $selectedRole }}" data-orange-select-input>
+                            <button
+                                type="button"
+                                aria-labelledby="role_label"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                data-orange-select-trigger
+                                class="flex w-full items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-left text-sm font-medium text-stone-900 outline-none transition hover:border-orange-300 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-500/15 @error('role') border-red-400 @enderror"
+                            >
+                                <span class="truncate" data-orange-select-label>{{ $selectedRoleLabel }}</span>
+                                <svg class="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150" data-orange-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div
+                                role="listbox"
+                                data-orange-select-menu
+                                class="absolute left-0 right-0 z-30 mt-1.5 hidden overflow-hidden rounded-2xl border border-orange-200/80 bg-white/95 p-1.5 shadow-xl shadow-orange-500/10 backdrop-blur-xl"
+                            >
+                                @foreach ($roleOptions as $optVal => $optText)
+                                    @php $isOptActive = $selectedRole === $optVal; @endphp
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        data-orange-select-option="{{ $optVal }}"
+                                        data-orange-select-text="{{ $optText }}"
+                                        aria-selected="{{ $isOptActive ? 'true' : 'false' }}"
+                                        class="{{ ! $loop->first ? 'mt-0.5 ' : '' }}flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition {{ $isOptActive ? 'bg-orange-500 text-white' : 'text-stone-700 hover:bg-orange-50 hover:text-orange-700' }}"
+                                    >
+                                        <span>{{ $optText }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
                         @error('role')
                             <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p>
                         @enderror
@@ -334,6 +372,60 @@
             });
 
         });
+
+        // Custom orange-themed role dropdown
+        (function () {
+            const dropdowns = Array.from(document.querySelectorAll('[data-orange-select]'));
+            const ACTIVE_CLS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition bg-orange-500 text-white';
+            const INACTIVE_CLS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition text-stone-700 hover:bg-orange-50 hover:text-orange-700';
+
+            const closeAll = (except = null) => {
+                dropdowns.forEach((dd) => {
+                    if (dd === except) return;
+                    dd.querySelector('[data-orange-select-menu]')?.classList.add('hidden');
+                    dd.querySelector('[data-orange-select-trigger]')?.setAttribute('aria-expanded', 'false');
+                    dd.querySelector('[data-orange-select-chevron]')?.classList.remove('rotate-180');
+                });
+            };
+
+            dropdowns.forEach((dd) => {
+                const trigger = dd.querySelector('[data-orange-select-trigger]');
+                const menu = dd.querySelector('[data-orange-select-menu]');
+                const input = dd.querySelector('[data-orange-select-input]');
+                const labelEl = dd.querySelector('[data-orange-select-label]');
+                const chevron = dd.querySelector('[data-orange-select-chevron]');
+                const options = Array.from(dd.querySelectorAll('[data-orange-select-option]'));
+
+                trigger?.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isOpen = !menu.classList.contains('hidden');
+                    closeAll(dd);
+                    menu.classList.toggle('hidden', isOpen);
+                    trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+                    chevron?.classList.toggle('rotate-180', !isOpen);
+                });
+
+                options.forEach((optBtn) => {
+                    optBtn.addEventListener('click', () => {
+                        const nextVal = optBtn.dataset.orangeSelectOption ?? '';
+                        const nextText = optBtn.dataset.orangeSelectText || optBtn.textContent?.trim() || '';
+                        if (input) input.value = nextVal;
+                        if (labelEl) labelEl.textContent = nextText;
+                        options.forEach((btn, idx) => {
+                            const active = btn === optBtn;
+                            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                            btn.className = `${idx > 0 ? 'mt-0.5 ' : ''}${active ? ACTIVE_CLS : INACTIVE_CLS}`;
+                        });
+                        closeAll();
+                    });
+                });
+            });
+
+            document.addEventListener('click', () => closeAll());
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeAll();
+            });
+        })();
     </script>
 
 </body>

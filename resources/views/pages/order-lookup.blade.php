@@ -1,14 +1,20 @@
 <x-menu-layout>
     <main class="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
-        <div class="mb-6">
-            <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-orange-600 dark:text-stone-400 dark:hover:text-orange-400">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                </svg>
-                Back to Menu
+        <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-orange-600 dark:text-stone-400 dark:hover:text-orange-400">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                    Back to Menu
+                </a>
+                <h1 class="mt-3 text-2xl font-bold tracking-tight text-stone-900 dark:text-white sm:text-3xl">Track Your Order</h1>
+                <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">Enter your order number (and phone number for delivery or pickup orders).</p>
+            </div>
+            <a href="{{ route('orders.history') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500/40 dark:hover:text-orange-300">
+                Recent Order History
             </a>
-            <h1 class="mt-3 text-2xl font-bold tracking-tight text-stone-900 dark:text-white sm:text-3xl">Track Your Order</h1>
-            <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">Enter your order number (and phone number for delivery or pickup orders).</p>
         </div>
 
         <form method="GET" action="{{ route('orders.lookup') }}" class="client-glass-card p-6 space-y-4">

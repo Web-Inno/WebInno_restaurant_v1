@@ -306,4 +306,10 @@
 
 </div>
 
+<script>
+    window.rmSubscribeAdminReload?.([
+        { type: 'private', channel: 'admin.orders', events: ['.order.updated', '.order.created'] },
+    ]);
+</script>
+
 @endsection

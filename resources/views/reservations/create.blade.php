@@ -18,6 +18,10 @@
                     class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500/40 dark:hover:text-orange-300">
                     Find Existing Booking
                 </a>
+                <a href="{{ route('reservations.history') }}"
+                    class="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500/40 dark:hover:text-orange-300">
+                    Recent Reservations
+                </a>
             </div>
         </div>
 
@@ -25,6 +29,25 @@
             <div class="client-glass-card p-6 text-center">
                 <p class="text-base font-semibold text-stone-900 dark:text-white">Online reservations are currently unavailable.</p>
                 <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">Please check back later or contact the restaurant directly.</p>
+            </div>
+        @elseif (! ($hasReservableTables ?? true))
+            <div class="client-glass-card p-6 text-center">
+                <p class="text-base font-semibold text-stone-900 dark:text-white">No reservable tables are available right now.</p>
+                <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+                    Online table reservations are not set up yet.
+                    @if ($contactPhone || $contactEmail)
+                        Please contact us{{ $contactPhone ? ' at '.$contactPhone : '' }}{{ $contactPhone && $contactEmail ? ' or ' : '' }}{{ $contactEmail ? ' via '.$contactEmail : '' }}.
+                    @else
+                        Please check back later or contact the restaurant directly.
+                    @endif
+                </p>
+            </div>
+        @elseif (! ($hasActiveDepositRules ?? true))
+            <div class="client-glass-card p-6 text-center">
+                <p class="text-base font-semibold text-stone-900 dark:text-white">Online reservations are temporarily unavailable.</p>
+                <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">
+                    Deposit rules are not configured yet. Please contact the restaurant directly to book a table.
+                </p>
             </div>
         @else
             @if ($errors->any())
@@ -40,6 +63,7 @@
             <form method="POST" action="{{ route('reservations.store') }}" enctype="multipart/form-data" class="space-y-6" id="reservation-booking-form">
                 @csrf
 
+                <div id="res-booking-step-1" class="space-y-6">
                 {{-- Step 1: Party, Date & Time --}}
                 <section class="client-glass-card relative z-20 p-5 sm:p-6">
                     <h2 class="text-base font-bold text-stone-900 dark:text-white">1. Party Size, Date, Time &amp; Duration</h2>
@@ -53,7 +77,7 @@
                                 name="party_size"
                                 type="number"
                                 min="1"
-                                max="50"
+                                max="200"
                                 value="{{ old('party_size', $partySize) }}"
                                 required
                                 class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
@@ -180,24 +204,45 @@
                                 Only tables seating your party and free for <span data-res-duration-display>{{ $duration }}</span> min (+{{ $buffer }} min reset buffer) are shown.
                             </p>
                         </div>
-                        <span id="res-tables-count" class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
-                            {{ $availableTables->count() }} available
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="res-seats-progress" class="{{ ($multiTableRequired ?? false) ? '' : 'hidden ' }}rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                                Selected: <span id="res-selected-seats">0</span> / <span id="res-needed-seats">{{ $partySize }}</span> seats
+                            </span>
+                            <span id="res-tables-count" class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
+                                {{ $availableTables->count() }} available
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="res-multi-table-banner" class="{{ ($multiTableRequired ?? false) ? '' : 'hidden ' }}mt-3 rounded-xl border border-orange-200/80 bg-orange-50/70 px-3.5 py-2.5 text-xs text-orange-900 dark:border-orange-500/25 dark:bg-orange-500/10 dark:text-orange-200">
+                        No single table seats <span class="font-bold" data-res-party-display>{{ $partySize }}</span> guests. Select multiple tables below until their combined seats reach your party size.
                     </div>
 
                     <div id="res-tables-grid" class="mt-4 grid gap-3 sm:grid-cols-3">
                         @forelse ($availableTables as $table)
                             <label class="cursor-pointer">
-                                <input
-                                    type="radio"
-                                    name="table_id"
-                                    value="{{ $table->id }}"
-                                    data-table-label="Table {{ $table->name }} ({{ $table->capacity }} seats)"
-                                    @checked((string) old('table_id') === (string) $table->id)
-                                    class="peer sr-only"
-                                    required
-                                >
-                                <div class="rounded-2xl border border-stone-200 bg-white/80 p-4 transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50/70 peer-checked:ring-2 peer-checked:ring-orange-500/25 dark:border-stone-700 dark:bg-stone-800/70 dark:peer-checked:border-orange-400 dark:peer-checked:bg-orange-500/15">
+                                @if ($multiTableRequired ?? false)
+                                    <input
+                                        type="checkbox"
+                                        name="table_ids[]"
+                                        value="{{ $table->id }}"
+                                        data-capacity="{{ $table->capacity }}"
+                                        @checked(in_array((string) $table->id, array_map('strval', (array) old('table_ids', [])), true))
+                                        class="peer sr-only"
+                                    >
+                                @else
+                                    <input
+                                        type="radio"
+                                        name="table_id"
+                                        value="{{ $table->id }}"
+                                        data-capacity="{{ $table->capacity }}"
+                                        data-table-label="Table {{ $table->name }} ({{ $table->capacity }} seats)"
+                                        @checked((string) old('table_id') === (string) $table->id)
+                                        class="peer sr-only"
+                                        required
+                                    >
+                                @endif
+                                <div class="rounded-2xl border border-stone-200 bg-white/80 p-4 transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50/70 peer-checked:ring-2 peer-checked:ring-orange-500/25 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 dark:border-stone-700 dark:bg-stone-800/70 dark:peer-checked:border-orange-400 dark:peer-checked:bg-orange-500/15">
                                     <p class="text-sm font-bold text-stone-900 dark:text-white">Table {{ $table->name }}</p>
                                     <p class="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
                                         {{ $table->capacity }} {{ $table->capacity === 1 ? 'seat' : 'seats' }}
@@ -216,7 +261,7 @@
                 <section class="client-glass-card p-5 sm:p-6 space-y-5">
                     <h2 class="text-base font-bold text-stone-900 dark:text-white">3. Guest Details &amp; Booking Summary</h2>
 
-                    <div data-res-deposit-error-banner class="{{ $matchedRule ? 'hidden ' : '' }}rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-xs text-rose-800 space-y-1 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+                    <div data-res-deposit-error-banner class="{{ $depositMatched ? 'hidden ' : '' }}rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-xs text-rose-800 space-y-1 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
                         <p class="font-bold uppercase tracking-wider">Booking Unavailable for Selected Size / Duration</p>
                         <p data-res-deposit-error-text>{{ $depositError }}</p>
                         @if ($contactPhone || $contactEmail)
@@ -229,7 +274,7 @@
                         @endif
                     </div>
 
-                    <div data-res-terms-card class="{{ $matchedRule ? '' : 'hidden ' }}rounded-2xl border border-orange-200/80 bg-orange-50/60 p-4 text-xs space-y-1.5 dark:border-orange-500/25 dark:bg-orange-500/10">
+                    <div data-res-terms-card class="{{ $depositMatched ? '' : 'hidden ' }}rounded-2xl border border-orange-200/80 bg-orange-50/60 p-4 text-xs space-y-1.5 dark:border-orange-500/25 dark:bg-orange-500/10">
                         <p class="font-bold uppercase tracking-wider text-orange-800 dark:text-orange-300">Reservation Terms</p>
                         <p class="text-stone-700 dark:text-stone-200">
                             <span class="font-semibold">Duration:</span> <span data-res-duration-display>{{ $duration }}</span> minutes
@@ -237,7 +282,7 @@
                             <span class="font-semibold">Fixed Deposit:</span>
                             <span data-res-deposit-display>{{ number_format((float) ($depositAmount ?? 0), 0) }} MMK</span>
                             <span data-res-rule-label class="text-stone-500 dark:text-stone-400">
-                                @if ($matchedRule) ({{ $matchedRule->displayLabel() }}) @endif
+                                @if ($depositRuleLabel) ({{ $depositRuleLabel }}) @endif
                             </span>
                             &nbsp;·&nbsp;
                             <span class="font-semibold">Pending Hold:</span> {{ $holdExpiry }} minutes
@@ -282,56 +327,6 @@
                         </div>
                     </div>
 
-                        <div data-res-mmqr-section class="{{ ($matchedRule && (float) ($depositAmount ?? 0) > 0) ? '' : 'hidden ' }}rounded-2xl border border-stone-200/80 bg-white/70 p-4 space-y-3 dark:border-stone-700 dark:bg-stone-800/60">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <p class="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-stone-100">MMQR Deposit Payment (Optional Now, Required Before Confirmation)</p>
-                                    <p class="text-[11px] text-stone-500 dark:text-stone-400">You can pay <span data-res-deposit-display>{{ number_format((float) ($depositAmount ?? 0), 0) }} MMK</span> now or on the next status page within {{ $holdExpiry }} minutes.</p>
-                                </div>
-                                <span data-res-deposit-display class="rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300">
-                                    {{ number_format((float) ($depositAmount ?? 0), 0) }} MMK
-                                </span>
-                            </div>
-
-                            @if ($paymentQrUrl)
-                                <div class="flex justify-center rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700">
-                                    <img src="{{ $paymentQrUrl }}" alt="MMQR Deposit Payment" class="max-h-44 w-auto rounded-lg object-contain">
-                                </div>
-                            @endif
-
-                            <x-payment-wallet-box />
-
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label for="res-payment-ref" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                        Transaction ID (Numbers only, min 6 digits)
-                                    </label>
-                                    <input
-                                        id="res-payment-ref"
-                                        name="payment_reference"
-                                        type="text"
-                                        inputmode="numeric"
-                                        pattern="[0-9]{6,120}"
-                                        value="{{ old('payment_reference') }}"
-                                        placeholder="e.g. 123456"
-                                        class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"
-                                    >
-                                </div>
-                                <div>
-                                    <label for="res-payment-proof" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                                        Payment Screenshot
-                                    </label>
-                                    <input
-                                        id="res-payment-proof"
-                                        name="payment_proof"
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp"
-                                        class="block w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none transition file:mr-2.5 file:rounded-lg file:border-0 file:bg-orange-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-orange-700 hover:file:bg-orange-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:file:bg-orange-500/20 dark:file:text-orange-300"
-                                    >
-                                </div>
-                            </div>
-                        </div>
-
                     <div>
                         <label for="res-notes" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
                             Special Requests (Optional)
@@ -348,8 +343,77 @@
                     </div>
 
                     <div class="flex justify-end">
-                        <button type="submit" id="res-submit-btn" @disabled(!$matchedRule) class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-600 hover:to-amber-600 disabled:cursor-not-allowed disabled:opacity-50">
-                            Request Reservation Hold
+                        <button type="button" id="res-continue-btn" @disabled(!$depositMatched) class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-600 hover:to-amber-600 disabled:cursor-not-allowed disabled:opacity-50">
+                            {{ (float) ($depositAmount ?? 0) > 0 ? 'Continue to Payment →' : 'Submit Reservation' }}
+                        </button>
+                    </div>
+                </section>
+                </div>
+
+                {{-- Step 2: Deposit Payment (only shown when deposit > 0) --}}
+                <section id="res-booking-step-2" class="client-glass-card hidden p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-stone-900 dark:text-white">4. Deposit Payment</h2>
+                            <p class="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                                Complete your MMQR deposit payment below to submit your reservation.
+                            </p>
+                        </div>
+                        <span data-res-deposit-display class="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300">
+                            {{ number_format((float) ($depositAmount ?? 0), 0) }} MMK
+                        </span>
+                    </div>
+
+                    <div id="res-step2-summary" class="rounded-2xl border border-stone-200/80 bg-stone-50/80 p-4 text-xs text-stone-700 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200 space-y-1">
+                        <p class="font-semibold text-stone-900 dark:text-white" id="res-step2-summary-main"></p>
+                        <p class="text-stone-500 dark:text-stone-400" id="res-step2-summary-tables"></p>
+                    </div>
+
+                    @if ($paymentQrUrl)
+                        <div class="flex justify-center rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-700">
+                            <img src="{{ $paymentQrUrl }}" alt="MMQR Deposit Payment" class="max-h-48 w-auto rounded-lg object-contain">
+                        </div>
+                    @endif
+
+                    <x-payment-wallet-box />
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="res-payment-ref" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                Transaction ID (Last 6 digits, numbers only) <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                id="res-payment-ref"
+                                name="payment_reference"
+                                type="text"
+                                inputmode="numeric"
+                                maxlength="6"
+                                pattern="[0-9]{6}"
+                                value="{{ old('payment_reference') }}"
+                                placeholder="e.g. 123456"
+                                class="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500"
+                            >
+                        </div>
+                        <div>
+                            <label for="res-payment-proof" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
+                                Payment Screenshot <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                id="res-payment-proof"
+                                name="payment_proof"
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                class="block w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none transition file:mr-2.5 file:rounded-lg file:border-0 file:bg-orange-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-orange-700 hover:file:bg-orange-200 focus:border-orange-400 focus:ring-2 focus:ring-orange-500/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:file:bg-orange-500/20 dark:file:text-orange-300"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <button type="button" id="res-back-btn" class="inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white px-5 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200">
+                            &larr; Back
+                        </button>
+                        <button type="submit" id="res-submit-btn" class="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-600 hover:to-amber-600">
+                            Submit Reservation
                         </button>
                     </div>
                 </section>
@@ -373,8 +437,17 @@
                     const durMenu = document.getElementById('res-duration-menu');
                     const grid = document.getElementById('res-tables-grid');
                     const countEl = document.getElementById('res-tables-count');
-                    const refInput = document.getElementById('res-payment-ref');
+                    const bookingForm = document.getElementById('reservation-booking-form');
+                    const step1El = document.getElementById('res-booking-step-1');
+                    const step2El = document.getElementById('res-booking-step-2');
+                    const continueBtn = document.getElementById('res-continue-btn');
+                    const backBtn = document.getElementById('res-back-btn');
                     const submitBtn = document.getElementById('res-submit-btn');
+                    const refInput = document.getElementById('res-payment-ref');
+                    const proofInput = document.getElementById('res-payment-proof');
+                    const nameInput = document.getElementById('res-customer-name');
+                    const phoneInput = document.getElementById('res-customer-phone');
+                    let currentDepositAmount = {{ (float) ($depositAmount ?? 0) }};
 
                     const ACTIVE_SLOT_CLS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition bg-orange-500 text-white';
                     const INACTIVE_SLOT_CLS = 'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition text-stone-700 hover:bg-orange-50 hover:text-orange-700 dark:text-stone-100 dark:hover:bg-orange-500/15 dark:hover:text-orange-300';
@@ -453,30 +526,43 @@
                         }
                     });
 
-                    if (refInput) {
-                        refInput.addEventListener('input', () => {
-                            refInput.value = (refInput.value || '').replace(/\D+/g, '');
-                        });
-                    }
+                    let availabilityReqId = 0;
+                    let availabilityAbort = null;
+                    let partyDebounceTimer = null;
 
                     async function refreshAvailability(keepSlot = true) {
-                        const party = partyInput?.value || 2;
+                        const rawParty = partyInput?.value ?? '';
+                        const parsedParty = Number.parseInt(rawParty, 10);
+                        if (!rawParty || Number.isNaN(parsedParty) || parsedParty < 1) return;
+                        const party = Math.min(200, parsedParty);
                         const date = dateInput?.value || '';
                         const slot = keepSlot ? (slotSelect?.value || '') : '';
                         const durationMinutes = durInput?.value || '';
                         if (!date) return;
 
+                        const reqId = ++availabilityReqId;
+                        availabilityAbort?.abort();
+                        availabilityAbort = new AbortController();
+
                         const params = new URLSearchParams({
-                            party_size: party,
+                            party_size: String(party),
                             date,
                             time_slot: slot,
                             duration_minutes: durationMinutes,
                         });
-                        const res = await fetch(`{{ route('reservations.availability') }}?${params.toString()}`, {
-                            headers: { Accept: 'application/json' },
-                        });
-                        if (!res.ok) return;
+                        let res;
+                        try {
+                            res = await fetch(`{{ route('reservations.availability') }}?${params.toString()}`, {
+                                headers: { Accept: 'application/json' },
+                                signal: availabilityAbort.signal,
+                            });
+                        } catch (err) {
+                            if (err?.name === 'AbortError') return;
+                            return;
+                        }
+                        if (!res.ok || reqId !== availabilityReqId) return;
                         const data = await res.json();
+                        if (reqId !== availabilityReqId) return;
 
                         if (slotSelect && slotMenu && slotTrigger && slotTriggerLabel) {
                             const prev = data.selected_slot || '';
@@ -500,13 +586,20 @@
                         const errorTextEl = document.querySelector('[data-res-deposit-error-text]');
                         const termsCard = document.querySelector('[data-res-terms-card]');
                         const ruleLabelEl = document.querySelector('[data-res-rule-label]');
+                        const multiBanner = document.getElementById('res-multi-table-banner');
+                        const seatsProgress = document.getElementById('res-seats-progress');
                         const matched = Boolean(data.deposit_rule_matched);
+                        const multiRequired = Boolean(data.multi_table_required);
 
                         if (errorBanner) errorBanner.classList.toggle('hidden', matched);
                         if (errorTextEl) errorTextEl.textContent = data.deposit_error || '';
                         if (termsCard) termsCard.classList.toggle('hidden', !matched);
                         if (ruleLabelEl) ruleLabelEl.textContent = data.deposit_rule_label ? `(${data.deposit_rule_label})` : '';
-                        if (submitBtn) submitBtn.disabled = !matched;
+                        if (multiBanner) multiBanner.classList.toggle('hidden', !multiRequired);
+                        if (seatsProgress) seatsProgress.classList.toggle('hidden', !multiRequired);
+                        document.querySelectorAll('[data-res-party-display]').forEach((el) => {
+                            el.textContent = String(party);
+                        });
 
                         updateDepositDisplay(matched ? Number(data.deposit_amount || 0) : 0);
 
@@ -518,10 +611,13 @@
                             grid.innerHTML = data.tables.length
                                 ? data.tables.map((t) => {
                                     const seatsLabel = Number(t.capacity) === 1 ? '1 seat' : `${t.capacity} seats`;
+                                    const inputAttr = multiRequired
+                                        ? `type="checkbox" name="table_ids[]" value="${t.id}" data-capacity="${t.capacity}"`
+                                        : `type="radio" name="table_id" value="${t.id}" data-capacity="${t.capacity}" required`;
                                     return `
                                         <label class="cursor-pointer">
-                                            <input type="radio" name="table_id" value="${t.id}" class="peer sr-only" required>
-                                            <div class="rounded-2xl border border-stone-200 bg-white/80 p-4 transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50/70 peer-checked:ring-2 peer-checked:ring-orange-500/25 dark:border-stone-700 dark:bg-stone-800/70 dark:peer-checked:border-orange-400 dark:peer-checked:bg-orange-500/15">
+                                            <input ${inputAttr} class="peer sr-only">
+                                            <div class="rounded-2xl border border-stone-200 bg-white/80 p-4 transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50/70 peer-checked:ring-2 peer-checked:ring-orange-500/25 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 dark:border-stone-700 dark:bg-stone-800/70 dark:peer-checked:border-orange-400 dark:peer-checked:bg-orange-500/15">
                                                 <p class="text-sm font-bold text-stone-900 dark:text-white">Table ${t.name}</p>
                                                 <p class="mt-0.5 text-xs text-stone-500 dark:text-stone-400">${seatsLabel}</p>
                                             </div>
@@ -532,20 +628,150 @@
                                     ${data.deposit_error || 'No tables are available for this party size and time slot. Try another time or date.'}
                                    </div>`;
                         }
+
+                        syncMultiTableSelection(matched, multiRequired, Number(party), data.tables.length);
                     }
 
-                    function updateDepositDisplay(amount) {
-                        const formatted = `${Number(amount || 0).toLocaleString()} MMK`;
-                        document.querySelectorAll('[data-res-deposit-display]').forEach((el) => {
-                            el.textContent = formatted;
+                    function syncMultiTableSelection(ruleMatched = null, multiRequired = null, partyCount = null, tableCount = null) {
+                        const party = partyCount ?? Number(partyInput?.value || 2);
+                        const checkboxes = Array.from(grid?.querySelectorAll('input[name="table_ids[]"]') || []);
+                        const isMulti = multiRequired ?? checkboxes.length > 0;
+                        const matched = ruleMatched ?? Boolean(document.querySelector('[data-res-deposit-error-banner]')?.classList.contains('hidden'));
+
+                        if (!isMulti) {
+                            if (continueBtn) {
+                                const hasTables = (tableCount ?? (grid?.querySelectorAll('input[name="table_id"]').length || 0)) > 0;
+                                continueBtn.disabled = !matched || !hasTables;
+                            }
+                            return;
+                        }
+
+                        let selectedCap = 0;
+                        const checkedCaps = [];
+                        checkboxes.forEach((cb) => {
+                            if (cb.checked) {
+                                const cap = Number(cb.dataset.capacity || 0);
+                                selectedCap += cap;
+                                checkedCaps.push(cap);
+                            }
                         });
-                        const mmqrSection = document.querySelector('[data-res-mmqr-section]');
-                        if (mmqrSection) {
-                            mmqrSection.classList.toggle('hidden', Number(amount || 0) <= 0);
+
+                        const enough = selectedCap >= party;
+                        checkboxes.forEach((cb) => {
+                            if (cb.checked) {
+                                cb.disabled = false;
+                                return;
+                            }
+                            if (enough) {
+                                cb.disabled = true;
+                                return;
+                            }
+                            const c = Number(cb.dataset.capacity || 0);
+                            if (checkedCaps.length > 0) {
+                                const smallestIfAdded = Math.min(...checkedCaps, c);
+                                cb.disabled = (selectedCap + c - smallestIfAdded) >= party;
+                            } else {
+                                cb.disabled = false;
+                            }
+                        });
+
+                        const selectedEl = document.getElementById('res-selected-seats');
+                        const neededEl = document.getElementById('res-needed-seats');
+                        const progressPill = document.getElementById('res-seats-progress');
+                        if (selectedEl) selectedEl.textContent = String(selectedCap);
+                        if (neededEl) neededEl.textContent = String(party);
+                        if (progressPill) {
+                            progressPill.className = enough
+                                ? 'rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                : 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200';
+                        }
+
+                        if (continueBtn) {
+                            continueBtn.disabled = !matched || !enough;
                         }
                     }
 
-                    partyInput?.addEventListener('change', () => refreshAvailability(true));
+                    grid?.addEventListener('change', (e) => {
+                        if (e.target.matches('input[name="table_ids[]"]')) {
+                            syncMultiTableSelection();
+                        }
+                    });
+
+                    syncMultiTableSelection();
+
+                    function setBookingStep(step) {
+                        const needsDeposit = currentDepositAmount > 0;
+                        const isStep2 = step === 2 && needsDeposit;
+                        step1El?.classList.toggle('hidden', isStep2);
+                        step2El?.classList.toggle('hidden', !isStep2);
+                        if (refInput) refInput.required = isStep2;
+                        if (proofInput) proofInput.required = isStep2;
+
+                        if (isStep2) {
+                            const mainEl = document.getElementById('res-step2-summary-main');
+                            const tablesEl = document.getElementById('res-step2-summary-tables');
+                            const selectedLabels = Array.from(grid?.querySelectorAll('input:checked') || [])
+                                .map((el) => el.closest('label')?.querySelector('p')?.textContent?.trim())
+                                .filter(Boolean);
+                            if (mainEl) {
+                                mainEl.textContent = `${partyInput?.value || 2} guests · ${dateInput?.value || ''} at ${slotTriggerLabel?.textContent?.trim() || ''} (${durInput?.value || 60} min)`;
+                            }
+                            if (tablesEl) {
+                                tablesEl.textContent = selectedLabels.length ? `Selected: ${selectedLabels.join(', ')}` : '';
+                            }
+                            step2El?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
+
+                    refInput?.addEventListener('input', () => {
+                        refInput.value = (refInput.value || '').replace(/\D+/g, '').slice(0, 6);
+                    });
+
+                    continueBtn?.addEventListener('click', () => {
+                        const selectedTables = grid?.querySelectorAll('input:checked') || [];
+                        if (!selectedTables.length) {
+                            const firstTable = grid?.querySelector('input:not(:disabled)');
+                            firstTable?.reportValidity?.();
+                            return;
+                        }
+                        if (nameInput && !nameInput.reportValidity()) return;
+                        if (phoneInput && !phoneInput.reportValidity()) return;
+
+                        if (currentDepositAmount <= 0) {
+                            if (refInput) refInput.required = false;
+                            if (proofInput) proofInput.required = false;
+                            bookingForm?.requestSubmit ? bookingForm.requestSubmit() : bookingForm?.submit();
+                            return;
+                        }
+                        setBookingStep(2);
+                    });
+
+                    backBtn?.addEventListener('click', () => setBookingStep(1));
+
+                    function updateDepositDisplay(amount) {
+                        currentDepositAmount = Number(amount || 0);
+                        const formatted = `${currentDepositAmount.toLocaleString()} MMK`;
+                        document.querySelectorAll('[data-res-deposit-display]').forEach((el) => {
+                            el.textContent = formatted;
+                        });
+                        if (continueBtn) {
+                            continueBtn.textContent = currentDepositAmount > 0
+                                ? 'Continue to Payment →'
+                                : 'Submit Reservation';
+                        }
+                        if (currentDepositAmount <= 0) {
+                            setBookingStep(1);
+                        }
+                    }
+
+                    partyInput?.addEventListener('input', () => {
+                        clearTimeout(partyDebounceTimer);
+                        partyDebounceTimer = setTimeout(() => refreshAvailability(true), 250);
+                    });
+                    partyInput?.addEventListener('change', () => {
+                        clearTimeout(partyDebounceTimer);
+                        refreshAvailability(true);
+                    });
                     dateInput?.addEventListener('change', () => refreshAvailability(false));
                     slotSelect?.addEventListener('change', () => refreshAvailability(true));
 

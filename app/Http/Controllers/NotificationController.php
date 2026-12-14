@@ -38,13 +38,27 @@ class NotificationController extends Controller
         ]);
     }
 
+    public function clearAll(): JsonResponse
+    {
+        StaffNotificationService::clearAll();
+
+        return response()->json([
+            'ok' => true,
+            'unread_count' => 0,
+        ]);
+    }
+
     public function updatePreferences(Request $request): JsonResponse|RedirectResponse
     {
         $soundKeys = array_keys(UserNotificationPreference::availableSounds());
+        $allowedKeys = array_merge(['default'], $soundKeys);
 
         $data = $request->validate([
             'sound_mode' => ['required', 'in:default,enabled,disabled'],
-            'sound_key' => ['required', Rule::in(array_merge(['default'], $soundKeys))],
+            'sound_key' => ['required_without_all:order_sound_key,reservation_sound_key,low_stock_sound_key', 'nullable', Rule::in($allowedKeys)],
+            'order_sound_key' => ['nullable', Rule::in($allowedKeys)],
+            'reservation_sound_key' => ['nullable', Rule::in($allowedKeys)],
+            'low_stock_sound_key' => ['nullable', Rule::in($allowedKeys)],
             'volume' => ['required', 'integer', 'min:0', 'max:100'],
         ]);
 
@@ -54,13 +68,34 @@ class NotificationController extends Controller
             default => null,
         };
 
-        $soundKey = $data['sound_key'] === 'default' ? null : $data['sound_key'];
+        $normalize = static fn (?string $val): ?string => ($val === null || $val === 'default') ? null : $val;
+
+        $existing = UserNotificationPreference::where('user_id', $request->user()->id)->first();
+
+        $orderSoundKey = array_key_exists('order_sound_key', $data)
+            ? $normalize($data['order_sound_key'])
+            : (array_key_exists('sound_key', $data) ? $normalize($data['sound_key']) : $existing?->order_sound_key);
+
+        $reservationSoundKey = array_key_exists('reservation_sound_key', $data)
+            ? $normalize($data['reservation_sound_key'])
+            : $existing?->reservation_sound_key;
+
+        $lowStockSoundKey = array_key_exists('low_stock_sound_key', $data)
+            ? $normalize($data['low_stock_sound_key'])
+            : $existing?->low_stock_sound_key;
+
+        $legacySoundKey = array_key_exists('sound_key', $data)
+            ? $normalize($data['sound_key'])
+            : ($orderSoundKey ?? $existing?->sound_key);
 
         UserNotificationPreference::updateOrCreate(
             ['user_id' => $request->user()->id],
             [
                 'sound_enabled' => $soundEnabled,
-                'sound_key' => $soundKey,
+                'sound_key' => $legacySoundKey,
+                'order_sound_key' => $orderSoundKey,
+                'reservation_sound_key' => $reservationSoundKey,
+                'low_stock_sound_key' => $lowStockSoundKey,
                 'volume' => (int) $data['volume'],
             ]
         );

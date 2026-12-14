@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class TableSession extends Model
 {
     protected $fillable = [
         'table_id',
+        'reservation_id',
         'join_code',
         'status',
         'opened_at',
@@ -23,9 +26,19 @@ class TableSession extends Model
         ];
     }
 
-    public function table()
+    public function table(): BelongsTo
     {
         return $this->belongsTo(Table::class);
+    }
+
+    public function tables(): BelongsToMany
+    {
+        return $this->belongsToMany(Table::class, 'table_session_tables')->withTimestamps();
+    }
+
+    public function reservation(): BelongsTo
+    {
+        return $this->belongsTo(Reservation::class);
     }
 
     public function orders()
@@ -33,9 +46,26 @@ class TableSession extends Model
         return $this->hasMany(Order::class);
     }
 
-    public function closedBy()
+    public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    public static function activeForTable(int $tableId, bool $lock = false): ?self
+    {
+        $query = static::query()
+            ->where('status', 'active')
+            ->where(function ($q) use ($tableId) {
+                $q->where('table_id', $tableId)
+                    ->orWhereHas('tables', fn ($tq) => $tq->where('tables.id', $tableId));
+            })
+            ->latest('id');
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
     }
 
     public static function generateJoinCode(): string

@@ -16,6 +16,17 @@
             </div>
         @endif
 
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <a href="{{ route('home') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500/40 dark:hover:text-orange-300">
+                &larr; Back to Home
+            </a>
+            <a href="{{ route('reservations.create') }}"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-700 transition hover:border-orange-300 hover:text-orange-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-500/40 dark:hover:text-orange-300">
+                Reserve Another Table
+            </a>
+        </div>
+
         <section class="client-glass-card p-6 space-y-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -44,7 +55,7 @@
             <dl class="grid gap-3 rounded-2xl border border-stone-200/80 bg-white/60 p-4 text-sm sm:grid-cols-2 dark:border-stone-700/80 dark:bg-stone-800/50">
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Table</dt>
-                    <dd class="mt-0.5 font-semibold text-stone-900 dark:text-white">Table {{ $reservation->table?->name }} ({{ $reservation->party_size }} guests)</dd>
+                    <dd class="mt-0.5 font-semibold text-stone-900 dark:text-white">{{ $reservation->tablesLabel() }} ({{ $reservation->party_size }} guests)</dd>
                 </div>
                 <div>
                     <dt class="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">Date &amp; Time</dt>
@@ -74,48 +85,130 @@
                 </div>
 
                 @if ((float) $reservation->deposit_amount > 0)
-                    <form method="POST" action="{{ route('reservations.deposit', $reservation->access_token) }}" enctype="multipart/form-data" class="space-y-4 rounded-2xl border border-stone-200/80 bg-white/70 p-4 dark:border-stone-700 dark:bg-stone-800/60">
-                        @csrf
-                        <p class="text-sm font-bold text-stone-900 dark:text-white">Submit Deposit Payment ({{ number_format((float) $reservation->deposit_amount, 0) }} MMK)</p>
+                    @php
+                        $hasSubmittedProof = filled($reservation->payment_reference) || filled($reservation->payment_proof_path);
+                    @endphp
 
-                        @if ($paymentQrUrl)
-                            <div class="flex justify-center rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700">
-                                <img src="{{ $paymentQrUrl }}" alt="MMQR Payment Code" class="max-h-44 w-auto rounded-lg object-contain">
+                    @if ($hasSubmittedProof)
+                        <div class="space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm font-bold text-emerald-900 dark:text-emerald-200">Deposit Proof Submitted — Awaiting Staff Verification</p>
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                                    {{ number_format((float) $reservation->deposit_amount, 0) }} MMK
+                                </span>
                             </div>
-                        @endif
+                            <p class="text-emerald-800 dark:text-emerald-300">
+                                Thank you! Our staff is reviewing your deposit payment and will confirm your reservation shortly.
+                            </p>
+                            @if ($reservation->payment_reference)
+                                <p class="text-stone-700 dark:text-stone-300">
+                                    Submitted Transaction ID: <span class="font-mono font-semibold">{{ $reservation->payment_reference }}</span>
+                                </p>
+                            @endif
+                            @if ($reservation->payment_proof_path)
+                                <div>
+                                    <a href="{{ asset('storage/' . ltrim($reservation->payment_proof_path, '/')) }}" target="_blank" rel="noopener" class="inline-block">
+                                        <img src="{{ asset('storage/' . ltrim($reservation->payment_proof_path, '/')) }}" alt="Submitted Deposit Proof" class="max-h-36 rounded-xl border border-stone-200 object-contain dark:border-stone-700">
+                                    </a>
+                                </div>
+                            @endif
 
-                        <x-payment-wallet-box />
-
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div>
-                                <label for="deposit-ref" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">Transaction ID (Numbers only)</label>
-                                <input
-                                    id="deposit-ref"
-                                    name="payment_reference"
-                                    type="text"
-                                    inputmode="numeric"
-                                    pattern="[0-9]{6,120}"
-                                    value="{{ old('payment_reference', $reservation->payment_reference) }}"
-                                    placeholder="e.g. 123456"
-                                    class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-orange-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-                                >
-                            </div>
-                            <div>
-                                <label for="deposit-proof" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">Payment Screenshot</label>
-                                <input
-                                    id="deposit-proof"
-                                    name="payment_proof"
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/webp"
-                                    class="block w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-700 file:mr-2 file:rounded-lg file:border-0 file:bg-orange-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-orange-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
-                                >
-                            </div>
+                            <details class="pt-1">
+                                <summary class="cursor-pointer font-semibold text-orange-700 hover:underline dark:text-orange-300">
+                                    Need to update your transaction ID or screenshot?
+                                </summary>
+                                <form method="POST" action="{{ route('reservations.deposit', $reservation->access_token) }}" enctype="multipart/form-data" class="mt-3 space-y-3 rounded-xl border border-stone-200/80 bg-white/80 p-3.5 dark:border-stone-700 dark:bg-stone-900/70">
+                                    @csrf
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <label for="deposit-ref-edit" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">Transaction ID (Last 6 digits, numbers only) <span class="text-rose-500">*</span></label>
+                                            <input
+                                                id="deposit-ref-edit"
+                                                name="payment_reference"
+                                                type="text"
+                                                inputmode="numeric"
+                                                maxlength="6"
+                                                pattern="[0-9]{6}"
+                                                required
+                                                oninput="this.value = (this.value || '').replace(/\D+/g, '').slice(0, 6)"
+                                                value="{{ old('payment_reference', $reservation->payment_reference) }}"
+                                                placeholder="e.g. 123456"
+                                                class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-orange-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                                            >
+                                        </div>
+                                        <div>
+                                            <label for="deposit-proof-edit" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">Payment Screenshot</label>
+                                            <input
+                                                id="deposit-proof-edit"
+                                                name="payment_proof"
+                                                type="file"
+                                                accept="image/png,image/jpeg,image/webp"
+                                                class="block w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-700 file:mr-2 file:rounded-lg file:border-0 file:bg-orange-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-orange-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+                                            >
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="inline-flex items-center rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-orange-600">
+                                        Update Deposit Proof
+                                    </button>
+                                </form>
+                            </details>
                         </div>
+                    @else
+                        <form method="POST" action="{{ route('reservations.deposit', $reservation->access_token) }}" enctype="multipart/form-data" class="space-y-4 rounded-2xl border border-stone-200/80 bg-white/70 p-4 dark:border-stone-700 dark:bg-stone-800/60">
+                            @csrf
+                            <p class="text-sm font-bold text-stone-900 dark:text-white">Submit Deposit Payment ({{ number_format((float) $reservation->deposit_amount, 0) }} MMK)</p>
 
-                        <button type="submit" class="inline-flex items-center rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-orange-600">
-                            Submit Deposit Proof
-                        </button>
-                    </form>
+                            @if ($paymentQrUrl)
+                                <div class="flex justify-center rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700">
+                                    <img src="{{ $paymentQrUrl }}" alt="MMQR Payment Code" class="max-h-44 w-auto rounded-lg object-contain">
+                                </div>
+                            @endif
+
+                            <x-payment-wallet-box />
+
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label for="deposit-ref" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                        Transaction ID (Last 6 digits, numbers only)
+                                        <span class="text-rose-500">*</span>
+                                    </label>
+                                    <input
+                                        id="deposit-ref"
+                                        name="payment_reference"
+                                        type="text"
+                                        inputmode="numeric"
+                                        maxlength="6"
+                                        pattern="[0-9]{6}"
+                                        required
+                                        oninput="this.value = (this.value || '').replace(/\D+/g, '').slice(0, 6)"
+                                        value="{{ old('payment_reference', $reservation->payment_reference) }}"
+                                        placeholder="e.g. 123456"
+                                        class="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-orange-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                                    >
+                                </div>
+                                <div>
+                                    <label for="deposit-proof" class="mb-1 block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                                        Payment Screenshot
+                                        @if (! $reservation->payment_proof_path)
+                                            <span class="text-rose-500">*</span>
+                                        @endif
+                                    </label>
+                                    <input
+                                        id="deposit-proof"
+                                        name="payment_proof"
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        @required(! $reservation->payment_proof_path)
+                                        class="block w-full rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-700 file:mr-2 file:rounded-lg file:border-0 file:bg-orange-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-orange-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+                                    >
+                                </div>
+                            </div>
+
+                            <button type="submit" class="inline-flex items-center rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-orange-600">
+                                Submit Deposit Proof
+                            </button>
+                        </form>
+                    @endif
                 @endif
             @endif
 
@@ -133,12 +226,15 @@
 
             @if ($reservation->status === \App\Models\Reservation::STATUS_SEATED && $reservation->session)
                 <div class="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 space-y-2 dark:border-orange-500/30 dark:bg-orange-500/10">
-                    <p class="text-sm font-bold text-orange-900 dark:text-orange-200">You are Seated at Table {{ $reservation->table?->name }}</p>
+                    <p class="text-sm font-bold text-orange-900 dark:text-orange-200">You are Seated at {{ $reservation->tablesLabel() }}</p>
                     <p class="text-xs text-stone-700 dark:text-stone-200">
                         Table Session Code: <span class="font-mono text-sm font-bold">{{ $reservation->session->join_code }}</span>
+                        @if ($reservation->tables->count() > 1)
+                            <span class="text-stone-500 dark:text-stone-400">(Shared across all assigned tables)</span>
+                        @endif
                     </p>
                     @if ($reservation->table)
-                        <a href="{{ route('guest.menu', $reservation->table->public_token) }}"
+                        <a href="{{ route('guest.menu', ['table' => $reservation->table->public_token, 'session_code' => $reservation->session->join_code]) }}"
                             class="inline-flex items-center rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-orange-600">
                             Open Table Menu &amp; Order
                         </a>
@@ -170,6 +266,21 @@
         </section>
     <script>
     (() => {
+        try {
+            const KEY = 'restomenu_recent_reservations';
+            const entry = {
+                reference: @json($reservation->booking_reference),
+                url: @json(route('reservations.show', $reservation->access_token)),
+                tables: @json($reservation->tablesLabel()),
+                slot: @json($reservation->start_time->format('M j, Y · g:i A')),
+                status: @json($reservation->status),
+            };
+            const existing = JSON.parse(window.localStorage.getItem(KEY) || '[]');
+            const next = Array.isArray(existing) ? existing.filter((r) => r && r.reference !== entry.reference) : [];
+            next.unshift(entry);
+            window.localStorage.setItem(KEY, JSON.stringify(next.slice(0, 5)));
+        } catch {}
+
         const indicator = document.getElementById('reservation-live-status');
         const reload = () => window.location.reload();
         if (!window.Echo) {

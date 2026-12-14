@@ -12,6 +12,9 @@ class UserNotificationPreference extends Model
         'user_id',
         'sound_enabled',
         'sound_key',
+        'order_sound_key',
+        'reservation_sound_key',
+        'low_stock_sound_key',
         'volume',
     ];
 

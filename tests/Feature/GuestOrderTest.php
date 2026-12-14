@@ -70,6 +70,7 @@ class GuestOrderTest extends TestCase
             'table_id' => $table->id,
             'order_number' => 'ORD-TEST12345',
             'status' => 'pending',
+            'payment_status' => 'verified',
             'subtotal' => 10.00,
         ]);
 
@@ -92,6 +93,7 @@ class GuestOrderTest extends TestCase
         $order = Order::create([
             'order_number' => 'ORD-TRACK9999',
             'status' => 'pending',
+            'payment_status' => 'verified',
             'subtotal' => 12.00,
         ]);
 
@@ -107,5 +109,46 @@ class GuestOrderTest extends TestCase
         $this->getJson(route('orders.status', $order->order_number))
             ->assertOk()
             ->assertJsonPath('status', 'in_progress');
+    }
+
+    public function test_admin_edit_order_enforces_payment_verification_and_restores_stock_on_cancel(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $menu = Menu::create(['name' => 'Tea', 'price' => 2000, 'is_available' => true, 'stock_quantity' => 5]);
+        $order = Order::create([
+            'order_number' => 'ORD-SAFE1001',
+            'order_type' => 'pickup',
+            'payment_method' => 'mmqr',
+            'payment_status' => 'pending',
+            'status' => 'pending',
+            'subtotal' => 4000,
+        ]);
+        $order->items()->create([
+            'menu_id' => $menu->id,
+            'quantity' => 2,
+            'unit_price' => 2000,
+        ]);
+
+        // Unpaid order cannot be moved to in_progress via Edit Order form
+        $this->actingAs($admin)
+            ->from(route('admin.orders.edit', $order->id))
+            ->put(route('admin.orders.update', $order->id), [
+                'status' => 'in_progress',
+                'payment_status' => 'pending',
+            ])
+            ->assertSessionHasErrors(['status']);
+
+        $this->assertSame('pending', $order->fresh()->status);
+
+        // Cancelling via Edit Order restores stock once
+        $this->actingAs($admin)
+            ->put(route('admin.orders.update', $order->id), [
+                'status' => 'cancelled',
+                'payment_status' => 'pending',
+            ])
+            ->assertRedirect(route('admin.orders'));
+
+        $this->assertSame(7, (int) $menu->fresh()->stock_quantity);
+        $this->assertNotNull($order->fresh()->stock_restored_at);
     }
 }
